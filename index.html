@@ -6,12 +6,12 @@
   <meta name="color-scheme" content="dark">
   <title>Jebus Cross SD</title>
   <script>
-    // Сброс кеша: версия меняется при каждом открытии страницы, поэтому
-    // браузер всегда запрашивает style.css и скрипты заново.
+    // Сброс кеша для часто меняющихся файлов приложения (css и три js-скрипта).
+    // mqtt.min.js и изображения подключаются без версии и могут кешироваться.
     // Для обычного кеширования замените строку на фиксированную, например "1".
     window.ASSET_VERSION = String(Date.now());
     document.write(
-      '<link rel="icon" href="img/64x64.jpg?v=' + window.ASSET_VERSION + '" type="image/jpeg">' +
+      '<link rel="icon" href="img/64x64.jpg" type="image/jpeg">' +
       '<link rel="stylesheet" href="css/style.css?v=' + window.ASSET_VERSION + '">'
     );
   </script>
@@ -54,6 +54,8 @@
         <button id="btn-new" class="btn btn-accent" type="button">Новый расклад</button>
       </div>
 
+      <button id="btn-cards" class="btn cards-btn" type="button">База карт</button>
+
       <button id="btn-template" class="btn template-btn" type="button" hidden>
         Скачать шаблон .h3t
       </button>
@@ -83,13 +85,26 @@
     </div>
   </div>
 
+  <div id="card-base" class="card-base" hidden>
+    <div class="card-base-shell" role="dialog" aria-modal="true" aria-labelledby="card-base-title">
+      <header class="card-base-head">
+        <div class="card-base-heading">
+          <h2 id="card-base-title">БАЗА КАРТ</h2>
+          <p id="card-base-sub" class="card-base-sub"></p>
+        </div>
+        <button id="card-base-close" class="btn card-base-close" type="button">Закрыть</button>
+      </header>
+      <div id="card-base-body" class="card-base-body"></div>
+    </div>
+  </div>
+
   <noscript>
     <p style="color:#f3e2c0;padding:20px">Для работы нужен включённый JavaScript.</p>
   </noscript>
 
   <script>
     document.write(
-      '<script src="js/mqtt.min.js?v=' + window.ASSET_VERSION + '"><\/script>' +
+      '<script src="js/mqtt.min.js"><\/script>' +
       '<script src="js/data.js?v=' + window.ASSET_VERSION + '"><\/script>' +
       '<script src="js/template.js?v=' + window.ASSET_VERSION + '"><\/script>' +
       '<script src="js/app.js?v=' + window.ASSET_VERSION + '"><\/script>'
