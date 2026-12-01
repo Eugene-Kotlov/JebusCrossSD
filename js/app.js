@@ -52,9 +52,27 @@
   var INDIVIDUAL = "individual";
   var SHARED = "shared";
 
+  // Названия групп взаимоисключающих карт заданы в js/data.js.
+  var MUTEX_GROUP_TITLES = window.MUTEX_GROUP_TITLES || {};
+
   // ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ
   function clamp(value, low, high) {
     return Math.max(low, Math.min(high, value));
+  }
+
+  function pluralRu(count, one, few, many) {
+    var mod100 = Math.abs(count) % 100;
+    var mod10 = mod100 % 10;
+    if (mod100 > 10 && mod100 < 20) {
+      return many;
+    }
+    if (mod10 > 1 && mod10 < 5) {
+      return few;
+    }
+    if (mod10 === 1) {
+      return one;
+    }
+    return many;
   }
 
   // Кегль зависит от обоих измерений карты: на маленьких картах текст
@@ -163,9 +181,29 @@
   }
 
   // КАРТЫ
-  function cardMutexGroup(raw) {
-    var value = parseInt(raw && raw.mutex_group, 10);
-    return Number.isFinite(value) ? Math.max(0, value) : 0;
+  // Карта может входить сразу в несколько групп мьютексов.
+  // Поддерживаются поля mutex_groups и mutex_group; значение — число или массив чисел.
+  function cardMutexGroups(raw) {
+    var groups = [];
+    function add(value) {
+      if (Array.isArray(value)) {
+        value.forEach(add);
+        return;
+      }
+      if (typeof value === "string" && /[,;]/.test(value)) {
+        value.split(/[,;]/).forEach(add);
+        return;
+      }
+      var number = parseInt(value, 10);
+      if (Number.isFinite(number) && number > 0 && groups.indexOf(number) === -1) {
+        groups.push(number);
+      }
+    }
+    if (raw) {
+      add(raw.mutex_groups);
+      add(raw.mutex_group);
+    }
+    return groups;
   }
 
   function cardType(raw) {
@@ -180,8 +218,10 @@
   function normalizeCard(raw) {
     if (raw && typeof raw === "object" && !Array.isArray(raw)) {
       var shortText = String(raw.short || "");
+      var groups = cardMutexGroups(raw);
       return {
-        mutex_group: cardMutexGroup(raw),
+        mutex_groups: groups,
+        mutex_group: groups.length ? groups[0] : 0,
         name: (String(raw.name || "").trim() || "Карта").slice(0, 60),
         image: String(raw.image || ""),
         type: cardType(raw),
@@ -193,6 +233,7 @@
     if (Array.isArray(raw) && raw.length === 2) {
       var desc = String(raw[1] || "");
       return {
+        mutex_groups: [],
         mutex_group: 0,
         name: desc.slice(0, 60),
         image: "",
@@ -272,6 +313,9 @@
       this.resizeRaf = null;
       this.goldPanels = {};
       this.draftDialog = null;
+      this.cardBaseBuilt = false;
+      this.baseFaceWidth = 0;
+      this.baseResizeRaf = null;
 
       this.net = null;
       this.netRoom = null;
@@ -312,6 +356,12 @@
       this.btnDone = document.getElementById("btn-done");
       this.btnNew = document.getElementById("btn-new");
       this.btnTemplate = document.getElementById("btn-template");
+      this.btnCards = document.getElementById("btn-cards");
+
+      this.cardBase = document.getElementById("card-base");
+      this.cardBaseBody = document.getElementById("card-base-body");
+      this.cardBaseSub = document.getElementById("card-base-sub");
+      this.btnCardBaseClose = document.getElementById("card-base-close");
 
       this.draftModal = document.getElementById("draft-modal");
       this.indInput = document.getElementById("ind-count");
@@ -493,6 +543,53 @@
       this.btnNew.addEventListener("click", function () { self.askNewDraft(); });
       this.btnDone.addEventListener("click", function () { self.confirmSplit(); });
       this.btnTemplate.addEventListener("click", function () { self.downloadTemplate(); });
+      this.btnCards.addEventListener("click", function () { self.openCardBase(); });
+      this.btnCardBaseClose.addEventListener("click", function () { self.closeCardBase(); });
+      this.cardBase.addEventListener("pointerdown", function (event) {
+        if (event.target === self.cardBase) {
+          self.closeCardBase();
+        }
+      });
+      this.cardBaseBody.addEventListener("contextmenu", function (event) {
+        var node = event.target.closest ? event.target.closest(".base-card") : null;
+        if (!node || !self.cardBaseBody.contains(node)) {
+          return;
+        }
+        event.preventDefault();
+        self.showBaseZoom(node, event.clientX, event.clientY);
+      });
+      this.cardBaseBody.addEventListener("dblclick", function (event) {
+        var node = event.target.closest ? event.target.closest(".base-card") : null;
+        if (!node || !self.cardBaseBody.contains(node)) {
+          return;
+        }
+        event.preventDefault();
+        self.showBaseZoom(node, event.clientX, event.clientY);
+      });
+      this.cardBaseBody.addEventListener("pointerdown", function (event) {
+        if (event.pointerType === "mouse") {
+          return;
+        }
+        var node = event.target.closest ? event.target.closest(".base-card") : null;
+        if (!node) {
+          return;
+        }
+        self.cancelTouchZoom();
+        var zoomNode = node;
+        var px = event.clientX;
+        var py = event.clientY;
+        self.touchZoomTimer = window.setTimeout(function () {
+          self.touchZoomTimer = null;
+          self.zoomActive = true;
+          self.showBaseZoom(zoomNode, px, py);
+        }, 450);
+      });
+      this.cardBaseBody.addEventListener("pointerup", function () {
+        self.cancelTouchZoom();
+      });
+      this.cardBaseBody.addEventListener("pointercancel", function () {
+        self.cancelTouchZoom();
+      });
       this.btnConnect.addEventListener("click", function () { self.toggleConnection(); });
       this.btnSend.addEventListener("click", function () { self.sendChat(); });
       this.btnCoin.addEventListener("click", function () { self.flipCoin(); });
@@ -539,11 +636,16 @@
         }
       }, true);
       window.addEventListener("keydown", function (event) {
-        if (event.key === "Escape") {
+        if (event.key !== "Escape") {
+          return;
+        }
+        if (self.zoomActive) {
           self.zoomActive = false;
           self.hideZoom();
-          self.closeDraftDialog();
+          return;
         }
+        self.closeDraftDialog();
+        self.closeCardBase();
       });
 
       this.indInput.addEventListener("input", function () { self.updateDraftTotal(); });
@@ -573,6 +675,7 @@
       }
       window.addEventListener("resize", function () {
         self.onBoardResize();
+        self.scheduleBaseRedraw();
       });
     }
 
@@ -625,6 +728,9 @@
       return Promise.all(tasks).then(function () {
         if (self.phase !== "idle") {
           self.redraw();
+        }
+        if (self.cardBaseBuilt && !self.cardBase.hidden) {
+          self.renderBaseFaces(true);
         }
       });
     }
@@ -1555,10 +1661,12 @@
       }
     }
 
-    showZoom(index, pointerX, pointerY) {
-      var card = this.cards[index];
-      var cw = this.cardSize[0];
-      var ch = this.cardSize[1];
+    showZoom(index, pointerX, pointerY, cards, size) {
+      var list = cards || this.cards;
+      var card = list[index];
+      var pair = size || this.cardSize;
+      var cw = pair[0];
+      var ch = pair[1];
       if (!card || cw <= 0 || ch <= 0) {
         return;
       }
@@ -1717,14 +1825,12 @@
         var out = [];
         for (var i = 0; i < cards.length && out.length < need; i++) {
           var card = cards[i];
-          var group = cardMutexGroup(card);
-          if (group && usedGroups.has(group)) {
+          var groups = cardMutexGroups(card);
+          if (groups.some(function (group) { return usedGroups.has(group); })) {
             continue;
           }
           out.push(card);
-          if (group) {
-            usedGroups.add(group);
-          }
+          groups.forEach(function (group) { usedGroups.add(group); });
         }
         return out;
       }
@@ -1736,15 +1842,13 @@
         var out = [];
         for (var i = 0; i < pool.length && out.length < need; i++) {
           var card = pool[i];
-          var group = cardMutexGroup(card);
+          var groups = cardMutexGroups(card);
           if (pickedInd.indexOf(card) === -1 &&
               pickedSh.indexOf(card) === -1 &&
               out.indexOf(card) === -1 &&
-              !(group && usedGroups.has(group))) {
+              !groups.some(function (group) { return usedGroups.has(group); })) {
             out.push(card);
-            if (group) {
-              usedGroups.add(group);
-            }
+            groups.forEach(function (group) { usedGroups.add(group); });
           }
         }
         return out;
@@ -1846,6 +1950,158 @@
     closeDraftDialog() {
       this.draftModal.hidden = true;
       this.draftDialog = null;
+    }
+
+    // БАЗА КАРТ
+    openCardBase() {
+      this.cardBase.hidden = false;
+      this.cardBaseBody.scrollTop = 0;
+      if (!this.cardBaseBuilt) {
+        this.buildCardBase();
+      }
+      this.renderBaseFaces(true);
+      if (this.btnCardBaseClose) {
+        this.btnCardBaseClose.focus();
+      }
+    }
+
+    closeCardBase() {
+      if (!this.cardBase || this.cardBase.hidden) {
+        return;
+      }
+      this.cardBase.hidden = true;
+      if (this.btnCards) {
+        this.btnCards.focus();
+      }
+    }
+
+    buildCardBase() {
+      var self = this;
+      var groups = new Map();
+      this.deck.forEach(function (card, index) {
+        var keys = cardMutexGroups(card);
+        if (!keys.length) {
+          keys = [0];
+        }
+        keys.forEach(function (key) {
+          if (!groups.has(key)) {
+            groups.set(key, []);
+          }
+          groups.get(key).push({ card: card, index: index });
+        });
+      });
+      var groupKeys = Array.from(groups.keys()).sort(function (a, b) {
+        return a - b;
+      });
+
+      this.cardBaseBody.innerHTML = "";
+      var total = this.deck.length;
+      this.cardBaseSub.textContent = total + " " +
+        pluralRu(total, "карта", "карты", "карт") + " · " +
+        groupKeys.length + " " +
+        pluralRu(groupKeys.length, "группа", "группы", "групп") +
+        " взаимоисключений · ПКМ или двойной клик — увеличить";
+
+      var fragment = document.createDocumentFragment();
+      groupKeys.forEach(function (key) {
+        var entries = groups.get(key);
+        var section = el("section", "base-group");
+
+        var head = el("header", "base-group-head");
+        var title = el("h3", "base-group-title");
+        title.textContent = MUTEX_GROUP_TITLES[key] ||
+          (key ? "Группа " + key : "Прочие карты");
+        var count = el("span", "base-group-count");
+        var sharedCount = entries.filter(function (entry) {
+          return entry.card.type === SHARED;
+        }).length;
+        var typeText;
+        if (!sharedCount) {
+          typeText = entries.length === 1 ? "индивидуальная" : "индивидуальные";
+        } else if (sharedCount === entries.length) {
+          typeText = entries.length === 1 ? "общая" : "общие";
+        } else {
+          typeText = "смешанные";
+        }
+        count.textContent = entries.length + " " +
+          pluralRu(entries.length, "карта", "карты", "карт") +
+          " · " + typeText;
+        head.append(title, count);
+
+        var grid = el("div", "base-cards");
+        entries.forEach(function (entry) {
+          grid.append(self.createBaseCard(entry.card, entry.index));
+        });
+
+        section.append(head, grid);
+        fragment.append(section);
+      });
+      this.cardBaseBody.append(fragment);
+      this.cardBaseBuilt = true;
+      this.baseFaceWidth = 0;
+    }
+
+    createBaseCard(card, index) {
+      var node = el("article", "base-card");
+      node.dataset.cardIndex = String(index);
+      return node;
+    }
+
+    // Карты в базе рисуются тем же createCardFace, что и на поле.
+    renderBaseFaces(force) {
+      if (!this.cardBaseBuilt || this.cardBase.hidden) {
+        return;
+      }
+      var nodes = this.cardBaseBody.querySelectorAll(".base-card");
+      if (!nodes.length) {
+        return;
+      }
+      var width = nodes[0].clientWidth;
+      if (width < 2) {
+        return;
+      }
+      if (!force && width === this.baseFaceWidth) {
+        return;
+      }
+      var height = width * 1.4;
+      var self = this;
+      Array.prototype.forEach.call(nodes, function (node) {
+        var index = parseInt(node.dataset.cardIndex, 10);
+        var card = self.deck[index];
+        if (!card) {
+          return;
+        }
+        node.innerHTML = "";
+        self.createCardFace(node, {
+          x: 0, y: 0, w: width, h: height,
+          card: card, index: index, ghost: true
+        });
+      });
+      this.baseFaceWidth = width;
+      this.flushFits();
+    }
+
+    scheduleBaseRedraw() {
+      if (this.baseResizeRaf !== null) {
+        return;
+      }
+      var self = this;
+      this.baseResizeRaf = window.requestAnimationFrame(function () {
+        self.baseResizeRaf = null;
+        self.renderBaseFaces(true);
+      });
+    }
+
+    showBaseZoom(node, pointerX, pointerY) {
+      if (!node) {
+        return;
+      }
+      var index = parseInt(node.dataset.cardIndex, 10);
+      if (!this.deck[index]) {
+        return;
+      }
+      this.zoomActive = true;
+      this.showZoom(index, pointerX, pointerY, this.deck, [100, 140]);
     }
 
     confirmSplit() {
