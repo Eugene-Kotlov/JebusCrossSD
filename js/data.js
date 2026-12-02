@@ -994,6 +994,39 @@ window.CARD_DECK_RAW = [
       }
     ]
   },
+  {
+    "mutex_group": 22,
+    "name": "Супер Пандора",
+    "image": "card_00yp9.jpg",
+    "type": "individual",
+    "short": "Закрепляет в зоне 1 Ящик Пандоры на 999999 опыта.",
+    "long": "Закрепляет в зоне 1 Ящик Пандоры на 999999 опыта.",
+    "template": [
+      {
+        "mode": "append",
+        "path": "Zone\\Options\\Objects",
+        "value": "-6 0 n +6 0 1 999999 3500 99999 d 1 d",
+        "target": "$zone"
+      }
+    ]
+  },
+
+  {
+    "mutex_group": 22,
+    "name": "Восемь ящиков знаний",
+    "image": "card_00yp8.jpg",
+    "type": "individual",
+    "short": "Закрепляет в зоне 8 Ящиков Пандоры на опыт (по 2 шт. на 5k, 10k, 15k и 20k).",
+    "long": "Закрепляет в зоне 8 Ящиков Пандоры на опыт (по 2 шт. на 5k, 10k, 15k и 20k).",
+    "template": [
+     { "mode": "append", "path": "Zone\\Options\\Objects", "value": "-6 0 n", "target": "$zone" },
+     { "mode": "append", "path": "Zone\\Options\\Objects", "value": "+6 0 1 5000 3500 99999 d 2 d", "target": "$zone" },
+     { "mode": "append", "path": "Zone\\Options\\Objects", "value": "+6 0 1 10000 3500 99999 d 2 d", "target": "$zone" },
+     { "mode": "append", "path": "Zone\\Options\\Objects", "value": "+6 0 1 15000 3500 99999 d 2 d", "target": "$zone" },
+     { "mode": "append", "path": "Zone\\Options\\Objects", "value": "+6 0 1 20000 3500 99999 d 2 d", "target": "$zone" }
+     ]
+  },
+
 ];
 
 window.MUTEX_GROUP_TITLES = {
@@ -1017,5 +1050,6 @@ window.MUTEX_GROUP_TITLES = {
   18: "Наполнение сокровищницы",
   19: "Книги и свитки",
   20: "Сила охраны зоны",
-  21: "Погосты"
+  21: "Погосты",
+  22: "Ящики Пандоры"
 };

@@ -51,6 +51,7 @@
 
   var INDIVIDUAL = "individual";
   var SHARED = "shared";
+  var SIDES = ["left", "right"];
 
   // Названия групп взаимоисключающих карт заданы в js/data.js.
   var MUTEX_GROUP_TITLES = window.MUTEX_GROUP_TITLES || {};
@@ -58,6 +59,10 @@
   // ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ
   function clamp(value, low, high) {
     return Math.max(low, Math.min(high, value));
+  }
+
+  function otherSide(side) {
+    return side === "left" ? "right" : "left";
   }
 
   function pluralRu(count, one, few, many) {
@@ -312,7 +317,6 @@
       this.lastBoardSize = [0, 0];
       this.resizeRaf = null;
       this.goldPanels = {};
-      this.draftDialog = null;
       this.cardBaseBuilt = false;
       this.baseFaceWidth = 0;
       this.baseResizeRaf = null;
@@ -371,7 +375,7 @@
       this.btnDraftCancel = document.getElementById("draft-cancel");
 
       var self = this;
-      ["left", "right"].forEach(function (side) {
+      SIDES.forEach(function (side) {
         self.goldPanels[side] = self.createGoldPanel(side);
       });
 
@@ -439,7 +443,7 @@
 
     setMoney(side, value, syncEdited, publish) {
       value = clamp(Math.trunc(value), 0, TOTAL_GOLD);
-      var other = side === "left" ? "right" : "left";
+      var other = otherSide(side);
       var rest = TOTAL_GOLD - value;
       this.money[side] = value;
       this.money[other] = rest;
@@ -472,7 +476,7 @@
 
     updateMoneyMarks() {
       var self = this;
-      ["left", "right"].forEach(function (side) {
+      SIDES.forEach(function (side) {
         var panel = self.goldPanels[side];
         if (!panel) {
           return;
@@ -526,7 +530,7 @@
 
     syncMoneyVars() {
       this.moneyGuard = true;
-      for (var side of ["left", "right"]) {
+      for (var side of SIDES) {
         var panel = this.goldPanels[side];
         if (panel.input.value !== String(this.money[side])) {
           panel.input.value = String(this.money[side]);
@@ -550,22 +554,16 @@
           self.closeCardBase();
         }
       });
-      this.cardBaseBody.addEventListener("contextmenu", function (event) {
+      function baseZoom(event) {
         var node = event.target.closest ? event.target.closest(".base-card") : null;
         if (!node || !self.cardBaseBody.contains(node)) {
           return;
         }
         event.preventDefault();
         self.showBaseZoom(node, event.clientX, event.clientY);
-      });
-      this.cardBaseBody.addEventListener("dblclick", function (event) {
-        var node = event.target.closest ? event.target.closest(".base-card") : null;
-        if (!node || !self.cardBaseBody.contains(node)) {
-          return;
-        }
-        event.preventDefault();
-        self.showBaseZoom(node, event.clientX, event.clientY);
-      });
+      }
+      this.cardBaseBody.addEventListener("contextmenu", baseZoom);
+      this.cardBaseBody.addEventListener("dblclick", baseZoom);
       this.cardBaseBody.addEventListener("pointerdown", function (event) {
         if (event.pointerType === "mouse") {
           return;
@@ -584,12 +582,11 @@
           self.showBaseZoom(zoomNode, px, py);
         }, 450);
       });
-      this.cardBaseBody.addEventListener("pointerup", function () {
+      function cancelBaseTouch() {
         self.cancelTouchZoom();
-      });
-      this.cardBaseBody.addEventListener("pointercancel", function () {
-        self.cancelTouchZoom();
-      });
+      }
+      this.cardBaseBody.addEventListener("pointerup", cancelBaseTouch);
+      this.cardBaseBody.addEventListener("pointercancel", cancelBaseTouch);
       this.btnConnect.addEventListener("click", function () { self.toggleConnection(); });
       this.btnSend.addEventListener("click", function () { self.sendChat(); });
       this.btnCoin.addEventListener("click", function () { self.flipCoin(); });
@@ -660,7 +657,11 @@
       this.draftModal.addEventListener("keydown", function (event) {
         if (event.key === "Enter") {
           event.preventDefault();
-          self.createDraftFromDialog();
+          if (event.target === self.btnDraftCancel) {
+            self.closeDraftDialog();
+          } else {
+            self.createDraftFromDialog();
+          }
         } else if (event.key === "Escape") {
           event.preventDefault();
           self.closeDraftDialog();
@@ -1057,7 +1058,6 @@
         var rect = face.getBoundingClientRect();
         self.cardRects.push({
           index: index,
-          card: self.cards[index],
           rect: {
             left: rect.left, top: rect.top,
             right: rect.right, bottom: rect.bottom,
@@ -1276,7 +1276,7 @@
     }
 
     dropZoneAt(clientX, clientY) {
-      for (var side of ["left", "right"]) {
+      for (var side of SIDES) {
         var rect = this.zoneClientRects[side];
         if (!rect) {
           continue;
@@ -1570,7 +1570,7 @@
     }
 
     zoneOf(index) {
-      for (var side of ["left", "right"]) {
+      for (var side of SIDES) {
         if (this.zones[side].indexOf(index) !== -1) {
           return side;
         }
@@ -1707,16 +1707,6 @@
       return this.phase !== "idle" && this.splitterId === this.netId;
     }
 
-    isChooser() {
-      if (this.phase === "idle") {
-        return false;
-      }
-      if (this.chooserId) {
-        return this.chooserId === this.netId;
-      }
-      return this.splitterId !== this.netId;
-    }
-
     canMoveCards() {
       return this.phase === "splitting" && this.isSplitter();
     }
@@ -1762,6 +1752,7 @@
       this.splitterName = "";
       this.chooserId = null;
       this.chooserName = "";
+      this.resetTemplateState();
       this.setups = {
         left: { color: "Красный", castle: "", money: this.money.left },
         right: { color: "Синий", castle: "", money: this.money.right }
@@ -1777,6 +1768,7 @@
       shared = clamp(shared, 0, MAX_SHARED);
       this.indTotal = individual;
       this.sharedTotal = shared;
+      this.resetTemplateState();
 
       this.roundNo += 1;
       this.phase = "splitting";
@@ -1806,9 +1798,8 @@
     }
 
     draftCards(individual, shared) {
-      var pool = this.deck.map(function (card) {
-        return normalizeCard(card);
-      });
+      // this.deck уже нормализован при загрузке, поэтому копируем только массив.
+      var pool = this.deck.slice();
       if (!pool.length) {
         return [];
       }
@@ -1900,13 +1891,6 @@
       this.splitterName = this.myName();
       this.chooserId = null;
       this.chooserName = "";
-      this.templateSavedKey = null;
-      if (this.templateBlobUrl) {
-        URL.revokeObjectURL(this.templateBlobUrl);
-        this.templateBlobUrl = null;
-      }
-      this.templateFileName = "";
-      this.btnTemplate.hidden = true;
       this.newDraft(individual, shared);
     }
 
@@ -1917,7 +1901,6 @@
         this.updateDraftTotal();
         this.draftModal.hidden = false;
       }
-      this.draftDialog = this.draftModal;
       this.indInput.focus();
       this.indInput.select();
     }
@@ -1949,7 +1932,6 @@
 
     closeDraftDialog() {
       this.draftModal.hidden = true;
-      this.draftDialog = null;
     }
 
     // БАЗА КАРТ
@@ -1959,7 +1941,7 @@
       if (!this.cardBaseBuilt) {
         this.buildCardBase();
       }
-      this.renderBaseFaces(true);
+      this.renderBaseFaces(false);
       if (this.btnCardBaseClose) {
         this.btnCardBaseClose.focus();
       }
@@ -1984,10 +1966,12 @@
           keys = [0];
         }
         keys.forEach(function (key) {
-          if (!groups.has(key)) {
-            groups.set(key, []);
+          var list = groups.get(key);
+          if (!list) {
+            list = [];
+            groups.set(key, list);
           }
-          groups.get(key).push({ card: card, index: index });
+          list.push({ card: card, index: index });
         });
       });
       var groupKeys = Array.from(groups.keys()).sort(function (a, b) {
@@ -2133,7 +2117,7 @@
       if (!this.canChoose() || (side !== "left" && side !== "right")) {
         return;
       }
-      var other = side === "left" ? "right" : "left";
+      var other = otherSide(side);
       var chosenCards = this.zones[side].slice();
       var restCards = this.zones[other].slice();
 
@@ -2185,13 +2169,6 @@
       var humanSplit = this.phase === "splitting" && this.isSplitter();
       this.btnDone.disabled = !humanSplit;
       this.btnNew.disabled = false;
-      for (var side of ["left", "right"]) {
-        var panel = this.goldPanels[side];
-        panel.input.disabled = !humanSplit;
-        panel.panel.style.setProperty(
-          "--side-color", COLOR_FILL[this.setups[side].color] || "#8a5a1f"
-        );
-      }
       this.syncNetWidgets();
     }
 
@@ -2260,7 +2237,7 @@
     }
 
     resultMessages(side) {
-      var other = side === "left" ? "right" : "left";
+      var other = otherSide(side);
       var splitter = this.splitterName || "Игрок";
       var chooser = this.chooserId
         ? (this.chooserName || "Игрок")
@@ -2296,6 +2273,18 @@
     }
 
     // ШАБЛОН .h3t
+    resetTemplateState() {
+      this.templateSavedKey = null;
+      if (this.templateBlobUrl) {
+        URL.revokeObjectURL(this.templateBlobUrl);
+        this.templateBlobUrl = null;
+      }
+      this.templateFileName = "";
+      if (this.btnTemplate) {
+        this.btnTemplate.hidden = true;
+      }
+    }
+
     saveDraftTemplate(auto) {
       var key = this.sessionId + ":" + this.roundNo;
       if (this.templateSavedKey === key) {
@@ -2320,16 +2309,6 @@
         this.btnTemplate.textContent = "Скачать шаблон .h3t";
         if (auto) {
           this.downloadTemplate();
-        }
-        if (result.applied.length) {
-          var changes = result.applied.map(function (item) {
-            return item.path + (item.target ? " #" + item.target : "") +
-              (item.found === false ? " (не найдено)" : "");
-          }).join("; ");
-          this.log("Шаблон сохранён: " + result.filename +
-            " (правки: " + changes + ").");
-        } else {
-          this.log("Шаблон сохранён без правок: " + result.filename + ".");
         }
         return result.filename;
       } catch (err) {
@@ -2640,7 +2619,7 @@
     // СИНХРОНИЗАЦИЯ РАСКЛАДКИ
     boardState() {
       var setups = {};
-      for (var side of ["left", "right"]) {
+      for (var side of SIDES) {
         setups[side] = {
           color: this.setups[side].color,
           castle: this.setups[side].castle
@@ -2684,7 +2663,7 @@
       };
     }
 
-    sendSync(payload) {
+    publishSync(payload, errorText) {
       if (!this.net) {
         return false;
       }
@@ -2692,10 +2671,13 @@
         this.net.publish(this.chatTopic(), JSON.stringify(payload), { qos: 1 });
         return true;
       } catch (err) {
-        this.log("Не удалось отправить раскладку: " +
-          (err && err.message ? err.message : err));
+        this.log(errorText + (err && err.message ? err.message : err));
         return false;
       }
+    }
+
+    sendSync(payload) {
+      return this.publishSync(payload, "Не удалось отправить раскладку: ");
     }
 
     sendSyncRequest() {
@@ -2709,14 +2691,7 @@
         origin: this.netId,
         ts: Math.round(Date.now()) / 1000
       };
-      try {
-        this.net.publish(this.chatTopic(), JSON.stringify(payload), { qos: 1 });
-        return true;
-      } catch (err) {
-        this.log("Не удалось запросить раскладку: " +
-          (err && err.message ? err.message : err));
-        return false;
-      }
+      return this.publishSync(payload, "Не удалось запросить раскладку: ");
     }
 
     publishBoard(force) {
@@ -2817,7 +2792,13 @@
         ? board.setups : {};
 
       var session = String(board.session || "");
-      if (session && session !== this.sessionId) {
+      var sessionChanged = !!session && session !== this.sessionId;
+      var boardRound = parseInt(board.round, 10);
+      var roundChanged = Number.isFinite(boardRound) && boardRound !== this.roundNo;
+      if (sessionChanged || roundChanged) {
+        this.resetTemplateState();
+      }
+      if (sessionChanged) {
         this.sessionId = session;
       }
 
@@ -2833,9 +2814,8 @@
         this.clearGhost();
         this.hideZoom();
 
-        var round = parseInt(board.round, 10);
-        if (Number.isFinite(round)) {
-          this.roundNo = Math.max(1, round);
+        if (Number.isFinite(boardRound)) {
+          this.roundNo = Math.max(1, boardRound);
         }
         var phase = board.phase;
         if (phase === "splitting" || phase === "choosing" || phase === "result") {
@@ -2866,7 +2846,7 @@
         this.castleSelected = null;
         this.money = { left: leftMoney, right: TOTAL_GOLD - leftMoney };
 
-        for (var side of ["left", "right"]) {
+        for (var side of SIDES) {
           var raw = setups[side];
           var castle = raw && typeof raw === "object" ? raw.castle : null;
           this.setups[side] = {

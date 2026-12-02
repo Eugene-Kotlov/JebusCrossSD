@@ -237,15 +237,24 @@
     return columns;
   }
 
+  // Заголовки строк 0–2 не меняются во время правок: столбцы кешируются.
+  var columnsCache = new WeakMap();
+
   function h3tCell(rows, section, subsection, field, target, occurrence) {
-    var columns = h3tColumns(rows);
+    var columns = columnsCache.get(rows);
+    if (!columns) {
+      columnsCache.set(rows, columns = h3tColumns(rows));
+    }
+    var lowSection = String(section).toLowerCase();
+    var lowField = String(field).toLowerCase();
+    var lowSubsection = subsection ? String(subsection).toLowerCase() : "";
     var matches = [];
     for (var i = 0; i < columns.length; i++) {
       var col = columns[i];
       if (
-        col.section.toLowerCase() === String(section).toLowerCase() &&
-        col.field.toLowerCase() === String(field).toLowerCase() &&
-        (!subsection || col.subsection.toLowerCase() === String(subsection).toLowerCase())
+        col.section.toLowerCase() === lowSection &&
+        col.field.toLowerCase() === lowField &&
+        (!lowSubsection || col.subsection.toLowerCase() === lowSubsection)
       ) {
         matches.push(col.index);
       }
