@@ -880,6 +880,7 @@ input:focus-visible {
 @media (max-width: 620px) {
   .sidebar {
     max-height: 52vh;
+    overflow-y: auto;
   }
 
   .info {
