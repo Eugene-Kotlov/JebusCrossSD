@@ -339,34 +339,42 @@ body {
     repeating-linear-gradient(45deg, #c8a173, #c8a173 6px, #c19a6c 6px, #c19a6c 12px);
 }
 
-.card-divider {
-  position: absolute;
-  height: 1px;
-  background: #b08a5c;
-}
-
 .card-text {
   position: absolute;
   display: flex;
   align-items: center;
-  justify-content: center;
-  text-align: center;
+  justify-content: flex-start;
+  text-align: left;
   font-family: Arial, Helvetica, sans-serif;
   line-height: 1.15;
   color: #3d2a16;
   overflow: hidden;
 }
 
-.card-text span,
-.card-title span {
+.card-text > span,
+.card-title > span {
   display: block;
   width: 100%;
   overflow-wrap: break-word;
   word-break: break-word;
 }
 
-.card-text span {
+.card-text > span {
   white-space: pre-wrap;
+}
+
+.card-note-block {
+  display: block;
+  margin-top: 0.35em;
+  padding-top: 0.3em;
+  border-top: 1px solid #b08a5c;
+}
+
+.card-note {
+  display: block;
+  font-style: italic;
+  font-size: 0.82em;
+  line-height: 1.15;
 }
 
 /* КНОПКА ВЫБОРА СТОРОНЫ */
