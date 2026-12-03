@@ -1005,7 +1005,7 @@ window.CARD_DECK_RAW = [
       {
         "mode": "append",
         "path": "Zone\\Options\\Objects",
-        "value": "-6 0 n +6 0 1 999999 3500 99999 d 1 d",
+        "value": "-6 0 n +6 0 1 999999 6000 99999 d 1 d",
         "target": "$zone"
       }
     ]
@@ -1020,10 +1020,10 @@ window.CARD_DECK_RAW = [
     "long": "Закрепляет в зоне 8 Ящиков Пандоры на опыт (по 2 шт. на 5k, 10k, 15k и 20k).",
     "template": [
      { "mode": "append", "path": "Zone\\Options\\Objects", "value": "-6 0 n", "target": "$zone" },
-     { "mode": "append", "path": "Zone\\Options\\Objects", "value": "+6 0 1 5000 3500 99999 d 2 d", "target": "$zone" },
-     { "mode": "append", "path": "Zone\\Options\\Objects", "value": "+6 0 1 10000 3500 99999 d 2 d", "target": "$zone" },
-     { "mode": "append", "path": "Zone\\Options\\Objects", "value": "+6 0 1 15000 3500 99999 d 2 d", "target": "$zone" },
-     { "mode": "append", "path": "Zone\\Options\\Objects", "value": "+6 0 1 20000 3500 99999 d 2 d", "target": "$zone" }
+     { "mode": "append", "path": "Zone\\Options\\Objects", "value": "+6 0 1 5000 6000 99999 d 2 d", "target": "$zone" },
+     { "mode": "append", "path": "Zone\\Options\\Objects", "value": "+6 0 1 10000 6000 99999 d 2 d", "target": "$zone" },
+     { "mode": "append", "path": "Zone\\Options\\Objects", "value": "+6 0 1 15000 6000 99999 d 2 d", "target": "$zone" },
+     { "mode": "append", "path": "Zone\\Options\\Objects", "value": "+6 0 1 20000 6000 99999 d 2 d", "target": "$zone" }
      ]
   },
 
