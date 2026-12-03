@@ -222,7 +222,16 @@
 
   function normalizeCard(raw) {
     if (raw && typeof raw === "object" && !Array.isArray(raw)) {
-      var shortText = String(raw.short || "");
+      // main — основной текст, note — дополнительное пояснение.
+      // short/long поддерживаются для совместимости со старыми досками.
+      var mainText = String(raw.main != null ? raw.main : (raw.short || ""));
+      var noteText = String(raw.note != null ? raw.note : (raw.long || ""));
+      var bare = function (text) {
+        return text.trim().replace(/[\s.]+$/, "");
+      };
+      if (bare(noteText) === bare(mainText)) {
+        noteText = "";
+      }
       var groups = cardMutexGroups(raw);
       return {
         mutex_groups: groups,
@@ -230,8 +239,8 @@
         name: (String(raw.name || "").trim() || "Карта").slice(0, 60),
         image: String(raw.image || ""),
         type: cardType(raw),
-        short: shortText.slice(0, 300),
-        long: String(raw.long || shortText).slice(0, 600),
+        main: mainText.slice(0, 300),
+        note: noteText.slice(0, 600),
         template: window.TemplateTool.normalizeTemplate(raw.template)
       };
     }
@@ -243,8 +252,8 @@
         name: desc.slice(0, 60),
         image: "",
         type: INDIVIDUAL,
-        short: desc.slice(0, 300),
-        long: desc.slice(0, 600),
+        main: desc.slice(0, 300),
+        note: "",
         template: []
       };
     }
@@ -940,8 +949,7 @@
           this.createCardFace(zone, {
             x: cardX, y: cardY, w: cw, h: ch,
             card: this.cards[index], index: index, zone: side,
-            highlight: this.selected === index,
-            textKey: "short"
+            highlight: this.selected === index
           });
         }
       }
@@ -973,8 +981,7 @@
         var index = this.shared[i];
         this.createCardFace(zone, {
           x: cardX, y: Math.round(top + i * (ch + gap)), w: cw, h: ch,
-          card: this.cards[index], index: index, shared: true,
-          textKey: "short"
+          card: this.cards[index], index: index, shared: true
         });
       }
 
@@ -1134,18 +1141,23 @@
       }
       face.append(art);
 
-      var lineTop = artTop + artHeight + 2;
-      var divider = el("div", "card-divider");
-      setPos(divider, pad, lineTop, width - 2 * pad, 1);
-      face.append(divider);
-
-      var textTop = lineTop + 2;
+      var textTop = artTop + artHeight + 4;
       var textHeight = Math.max(1, innerBottom - textTop);
-      var body = card[options.textKey] || card.short || "";
+      var body = card.main || "";
+      var note = options.showNote ? (card.note || "") : "";
       var text = el("div", "card-text");
       setPos(text, pad, textTop, width - 2 * pad, textHeight);
       var bodySpan = document.createElement("span");
       bodySpan.textContent = body;
+      if (note) {
+        var noteBlock = document.createElement("span");
+        noteBlock.className = "card-note-block";
+        var noteSpan = document.createElement("span");
+        noteSpan.className = "card-note";
+        noteSpan.textContent = note;
+        noteBlock.append(noteSpan);
+        bodySpan.append(noteBlock);
+      }
       text.append(bodySpan);
       face.append(text);
 
@@ -1214,35 +1226,55 @@
           return span.scrollHeight <= boxH + 1 &&
             span.scrollWidth <= boxW + 1;
         };
-        span.textContent = full;
         span.style.fontSize = size + "px";
         while (size > floor && !fits()) {
           size--;
           span.style.fontSize = size + "px";
         }
-        var shown = full;
+        var shown = null;
+        var dropNote = false;
         if (!fits()) {
-          // Даже минимальный кегль не вмещается — обрезаем с многоточием.
-          var low = 0;
-          var high = full.length;
-          while (low < high) {
-            var mid = Math.ceil((low + high) / 2);
-            span.textContent = full.slice(0, mid).trimEnd() + "\u2026";
-            if (fits()) {
-              low = mid;
-            } else {
-              high = mid - 1;
-            }
+          // Сначала убираем блок с пояснением, затем режем основной текст.
+          var noteEl = span.querySelector(".card-note-block");
+          var noteText = noteEl ? String(noteEl.textContent || "") : "";
+          if (noteEl) {
+            noteEl.remove();
+            dropNote = true;
           }
-          shown = full.slice(0, low).trimEnd() + "\u2026";
+          var mainText = noteText && full.endsWith(noteText)
+            ? full.slice(0, full.length - noteText.length)
+            : full;
+          if (!fits()) {
+            // Даже минимальный кегль не вмещается — обрезаем с многоточием.
+            var low = 0;
+            var high = mainText.length;
+            while (low < high) {
+              var mid = Math.ceil((low + high) / 2);
+              span.textContent = mainText.slice(0, mid).trimEnd() + "\u2026";
+              if (fits()) {
+                low = mid;
+              } else {
+                high = mid - 1;
+              }
+            }
+            shown = mainText.slice(0, low).trimEnd() + "\u2026";
+          }
         }
-        fitted = { size: size, text: shown };
+        fitted = { size: size, text: shown, dropNote: dropNote };
         if (this.fitCache.size > 400) {
           this.fitCache.clear();
         }
         this.fitCache.set(key, fitted);
       }
-      span.textContent = fitted.text;
+      if (fitted.dropNote) {
+        var cachedNote = span.querySelector(".card-note-block");
+        if (cachedNote) {
+          cachedNote.remove();
+        }
+      }
+      if (fitted.text !== null) {
+        span.textContent = fitted.text;
+      }
       span.style.fontSize = fitted.size + "px";
     }
 
@@ -1471,7 +1503,7 @@
         }
         var ghost = this.createCardFace(this.ghostLayer, {
           x: 0, y: 0, w: cw, h: ch, card: this.cards[index],
-          index: index, ghost: true, highlight: true, textKey: "short"
+          index: index, ghost: true, highlight: true
         });
         cardEl.classList.add("dragging");
         state.ghost = true;
@@ -1689,7 +1721,7 @@
       this.createCardFace(this.zoomLayer, {
         x: x, y: y, w: zoomW, h: zoomH, card: card,
         index: index, ghost: true, highlight: true, zoom: true,
-        textKey: "long"
+        showNote: true
       });
     }
 
