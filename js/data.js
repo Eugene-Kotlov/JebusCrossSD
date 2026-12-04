@@ -45,6 +45,21 @@ window.CARD_DECK_RAW = [
     ]
   },
   {
+    "mutex_group": 2,
+    "name": "Миграция",
+    "image": "card_00lb9.jpg",
+    "type": "individual",
+    "main": "Закрепляет в зоне ровно 9 Лагерей Беженцев.",
+    "template": [
+      {
+        "mode": "append",
+        "path": "Zone\\Options\\Objects",
+        "value": "+78 0 d 99999 d 9 d",
+        "target": "$zone"
+      }
+    ]
+  },
+  {
     "mutex_group": 3,
     "name": "Копание в грязи",
     "image": "card_00003.jpg",
@@ -671,6 +686,21 @@ window.CARD_DECK_RAW = [
     ]
   },  
   {
+    "mutex_group": 16,
+    "name": "Десяток Черных Башен",
+    "image": "card_00t10.jpg",
+    "type": "individual",
+    "main": "Закрепляет в зоне ровно 10 Черных Башен.",
+    "template": [
+      {
+        "mode": "append",
+        "path": "Zone\\Options\\Objects",
+        "value": "+16 27 d 99999 d 10 d",
+        "target": "$zone"
+      }
+    ]
+  },  
+  {
     "mutex_group": 17,
     "name": "Одна Лампа",
     "image": "card_00dl1.jpg",
@@ -906,7 +936,7 @@ window.CARD_DECK_RAW = [
 
 window.MUTEX_GROUP_TITLES = {
   1: "Стартовые боевые машины",
-  2: "Деревни и жилища",
+  2: "Существа, жилища, деревни",
   3: "Тип земли и обелиск",
   4: "Консерватории грифонов",
   5: "Заставы налетчиков",
@@ -920,7 +950,7 @@ window.MUTEX_GROUP_TITLES = {
   13: "Доступ к охране: 7-й уровень",
   14: "Артефакты Легиона",
   15: "Хижины провидцев",
-  16: "Утопии драконов",
+  16: "Драконьи сокровища",
   17: "Древние лампы",
   18: "Наполнение сокровищницы",
   19: "Книги и свитки",

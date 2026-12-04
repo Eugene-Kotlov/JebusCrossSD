@@ -137,6 +137,86 @@
     }).join(",") + "}";
   }
 
+  // Base85 для ссылки на статический расклад.
+  // Алфавит RFC 1924; в URL данные кодируются через URLSearchParams.
+  var BASE85_ALPHABET =
+    "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz" +
+    "!#$%&()*+-;<=>?@^_`{|}~";
+
+  function utf8Encode(text) {
+    return new TextEncoder().encode(text);
+  }
+
+  function utf8Decode(bytes) {
+    return new TextDecoder("utf-8").decode(bytes);
+  }
+
+  function base85Encode(bytes) {
+    var out = "";
+    for (var i = 0; i < bytes.length; i += 4) {
+      var value = 0;
+      for (var j = 0; j < 4; j++) {
+        value = value * 256 + (i + j < bytes.length ? bytes[i + j] : 0);
+      }
+      var chars = "";
+      for (var k = 0; k < 5; k++) {
+        chars = BASE85_ALPHABET.charAt(value % 85) + chars;
+        value = Math.floor(value / 85);
+      }
+      out += chars;
+    }
+    return out;
+  }
+
+  function base85Decode(text) {
+    if (!text || text.length % 5 !== 0) {
+      throw new Error("bad base85 length");
+    }
+    var bytes = [];
+    for (var i = 0; i < text.length; i += 5) {
+      var value = 0;
+      for (var j = 0; j < 5; j++) {
+        var digit = BASE85_ALPHABET.indexOf(text.charAt(i + j));
+        if (digit < 0) {
+          throw new Error("bad base85 char");
+        }
+        value = value * 85 + digit;
+      }
+      bytes.push(
+        (value >>> 24) & 255,
+        (value >>> 16) & 255,
+        (value >>> 8) & 255,
+        value & 255
+      );
+    }
+    return new Uint8Array(bytes);
+  }
+
+  function packViewData(data) {
+    var body = utf8Encode(JSON.stringify(data));
+    var framed = new Uint8Array(body.length + 4);
+    framed[0] = (body.length >>> 24) & 255;
+    framed[1] = (body.length >>> 16) & 255;
+    framed[2] = (body.length >>> 8) & 255;
+    framed[3] = body.length & 255;
+    framed.set(body, 4);
+    return base85Encode(framed);
+  }
+
+  function unpackViewData(text) {
+    var framed = base85Decode(text);
+    if (framed.length < 4) {
+      throw new Error("bad view data");
+    }
+    var length = (
+      (framed[0] << 24) | (framed[1] << 16) | (framed[2] << 8) | framed[3]
+    ) >>> 0;
+    if (length > framed.length - 4) {
+      throw new Error("bad view length");
+    }
+    return JSON.parse(utf8Decode(framed.subarray(4, 4 + length)));
+  }
+
   function toInteger(value) {
     if (typeof value === "number" && Number.isInteger(value)) {
       return value;
@@ -279,9 +359,21 @@
 
   // ПРИЛОЖЕНИЕ
   class DraftApp {
-    constructor(deck, templateText) {
+    constructor(deck, templateText, viewData, viewError) {
       this.deck = deck;
       this.templateText = templateText || "";
+
+      this.deckIndexByName = new Map();
+      deck.forEach(function (card, index) {
+        if (!this.deckIndexByName.has(card.name)) {
+          this.deckIndexByName.set(card.name, index);
+        }
+      }, this);
+
+      this.staticView = false;
+      this.viewError = viewError || "";
+      this.viewNames = null;
+      this.viewLinkKey = null;
 
       this.roundNo = 0;
       this.cards = [];
@@ -344,7 +436,13 @@
 
       this.buildUi();
       this.bindEvents();
-      this.resetBoard();
+      if (this.viewError) {
+        this.showViewError(this.viewError);
+      } else if (viewData) {
+        this.applyStaticView(viewData);
+      } else {
+        this.resetBoard();
+      }
       this.preloadImages();
 
       window.addEventListener("beforeunload", () => {
@@ -403,6 +501,7 @@
       label.textContent = "ЗОЛОТО";
       var delta = el("span", "gold-delta");
       delta.textContent = "±0";
+      var value = el("span", "gold-value");
       var input = document.createElement("input");
       input.type = "number";
       input.className = "gold-input";
@@ -424,9 +523,9 @@
           input.blur();
         }
       });
-      meta.append(label, delta);
+      meta.append(label, delta, value);
       panel.append(meta, input);
-      return { panel: panel, delta: delta, input: input };
+      return { panel: panel, delta: delta, input: input, value: value };
     }
 
     moneyValue(side) {
@@ -451,6 +550,9 @@
     }
 
     setMoney(side, value, syncEdited, publish) {
+      if (this.staticView) {
+        return;
+      }
       value = clamp(Math.trunc(value), 0, TOTAL_GOLD);
       var other = otherSide(side);
       var rest = TOTAL_GOLD - value;
@@ -513,6 +615,9 @@
       var value = String(this.money[side]);
       if (panel.input.value !== value) {
         panel.input.value = value;
+      }
+      if (panel.value) {
+        panel.value.textContent = value;
       }
       panel.input.disabled = !this.canMoveCards();
       panel.panel.style.setProperty(
@@ -633,6 +738,9 @@
       this.board.addEventListener("contextmenu", function (event) {
         event.preventDefault();
         self.startZoom(event);
+      });
+      this.board.addEventListener("dblclick", function (event) {
+        self.onBoardDoubleClick(event);
       });
 
       // Увеличение закрепляется до левого клика / Esc / ПКМ по самой карте.
@@ -757,6 +865,10 @@
       return { w: Math.round(width), h: Math.round(height) };
     }
 
+    zoneHeaderTop() {
+      return ZONE_HEADER_TOP + (this.staticView ? 30 : 0);
+    }
+
     layoutMetrics(width, height) {
       var margin = 14;
       var zoneGap = SHARED_GAP;
@@ -781,7 +893,7 @@
           continue;
         }
         var plaque = this.plaqueBox(zoneW, zoneH);
-        var top = ZONE_HEADER_TOP + plaque.h + ZONE_PAD;
+        var top = this.zoneHeaderTop() + plaque.h + ZONE_PAD;
         var avail = zoneH - top - ZONE_PAD - PICK_SPACE;
         var cols = Math.max(1, Math.floor((zoneW - 2 * ZONE_PAD + gap) / (cw + gap)));
         var rows = indN ? Math.ceil(indN / cols) : 0;
@@ -866,6 +978,10 @@
       if (width < 40 || height < 40) {
         return;
       }
+      if (this.viewError) {
+        this.drawViewError();
+        return;
+      }
       if (this.phase === "idle") {
         this.drawEmpty();
         return;
@@ -898,7 +1014,7 @@
 
     drawZone(side, x, y, zoneW, zoneH, cw, ch, gap) {
       var setup = this.setups[side];
-      var chosen = this.picked === side;
+      var chosen = !this.staticView && this.picked === side;
       var border = chosen ? 3 : 2;
       var innerW = zoneW - 2 * border;
       var innerH = zoneH - 2 * border;
@@ -910,14 +1026,28 @@
 
       var title = el("div", "zone-title");
       title.textContent = setup.color.toUpperCase();
-      zone.append(title);
 
       var gold = this.goldPanels[side];
-      zone.append(gold.panel);
+
+      if (this.staticView && this.viewNames) {
+        var header = el("div", "view-header");
+        header.style.height = this.zoneHeaderTop() + "px";
+        var goldHalf = el("div", "view-header-gold");
+        var idHalf = el("div", "view-header-id");
+        var playerName = el("div", "zone-player");
+        playerName.textContent = this.viewNames[side];
+        idHalf.append(playerName, title);
+        goldHalf.append(gold.panel);
+        header.append(goldHalf, idHalf);
+        zone.append(header);
+      } else {
+        zone.append(title);
+        zone.append(gold.panel);
+      }
       this.updateGoldPanel(side);
 
       this.appendCastle(zone, side, innerW / 2,
-        ZONE_HEADER_TOP + this.plaqueWh[1] / 2);
+        this.zoneHeaderTop() + this.plaqueWh[1] / 2);
 
       var cards = this.zones[side];
       var picking = this.phase === "choosing";
@@ -936,7 +1066,7 @@
         var gridW = cols * cw + (cols - 1) * gap;
         var gridH = rows * ch + (rows - 1) * gap;
         var gridX = Math.round(pad + (zoneW - 2 * ZONE_PAD - gridW) / 2);
-        var top = ZONE_HEADER_TOP + this.plaqueWh[1] + ZONE_PAD;
+        var top = this.zoneHeaderTop() + this.plaqueWh[1] + ZONE_PAD;
         var avail = innerH - (picking ? PICK_SPACE : pad) - top;
         var gridY = Math.round(top + Math.max(0, (avail - gridH) / 2));
 
@@ -959,8 +1089,36 @@
       }
 
       this.board.append(zone);
+      if (this.staticView) {
+        this.fitViewHeader(zone);
+      }
       this.zoneClientRects[side] = zone.getBoundingClientRect();
       this.recordCardRects(zone);
+    }
+
+    fitViewHeader(zone) {
+      var header = zone.querySelector(".view-header");
+      if (!header) {
+        return;
+      }
+      header.classList.remove("view-header-stacked");
+      var goldHalf = header.querySelector(".view-header-gold");
+      var idHalf = header.querySelector(".view-header-id");
+      if (!goldHalf || !idHalf) {
+        return;
+      }
+      var goldPanel = goldHalf.querySelector(".gold-panel");
+      var playerName = idHalf.querySelector(".zone-player");
+      var title = idHalf.querySelector(".zone-title");
+      var goldNeed = goldPanel ? goldPanel.offsetWidth : 0;
+      var idNeed = Math.max(
+        playerName ? playerName.scrollWidth : 0,
+        title ? title.scrollWidth : 0
+      );
+      var half = goldHalf.clientWidth;
+      if (goldNeed > half || idNeed > half) {
+        header.classList.add("view-header-stacked");
+      }
     }
 
     drawSharedZone(x, y, zoneW, zoneH, cw, ch, gap) {
@@ -1351,6 +1509,12 @@
       if (closestFrom(event.target, "input, button, textarea, select")) {
         return;
       }
+      if (this.staticView) {
+        if (event.pointerType === "touch") {
+          this.startStaticTouchZoom(event);
+        }
+        return;
+      }
       event.preventDefault();
       this.press = null;
       var target = this.findTarget(event.target);
@@ -1686,6 +1850,39 @@
       }, 450);
     }
 
+    startStaticTouchZoom(event) {
+      var info = this.cardAtClient(event.clientX, event.clientY);
+      if (!info || !this.cards[info.index]) {
+        return;
+      }
+      var self = this;
+      this.cancelTouchZoom();
+      this.touchZoomTimer = window.setTimeout(function () {
+        self.touchZoomTimer = null;
+        self.zoomActive = true;
+        self.showZoom(info.index, event.clientX, event.clientY);
+      }, 450);
+    }
+
+    onBoardDoubleClick(event) {
+      if (!this.staticView) {
+        return;
+      }
+      var info = this.cardAtClient(event.clientX, event.clientY);
+      if (!info) {
+        var index = this.cardIndexFromTarget(this.findTarget(event.target));
+        if (index !== null && this.cards[index]) {
+          info = { index: index };
+        }
+      }
+      if (!info || !this.cards[info.index]) {
+        return;
+      }
+      event.preventDefault();
+      this.zoomActive = true;
+      this.showZoom(info.index, event.clientX, event.clientY);
+    }
+
     cancelTouchZoom() {
       if (this.touchZoomTimer !== null) {
         window.clearTimeout(this.touchZoomTimer);
@@ -1784,6 +1981,7 @@
       this.splitterName = "";
       this.chooserId = null;
       this.chooserName = "";
+      this.viewLinkKey = null;
       this.resetTemplateState();
       this.setups = {
         left: { color: "Красный", castle: "", money: this.money.left },
@@ -1791,6 +1989,241 @@
       };
       this.syncMoneyVars();
       this.refresh();
+    }
+
+    // СТАТИЧЕСКИЙ ПРОСМОТР РАСКЛАДА
+    // Схема view-данных: { v: 1, picked, players: [{ name, castle, gold,
+    // cards: [индекс карты в deck] }], shared: [индекс карты в deck] }.
+    normalizeViewData(data) {
+      if (!data || typeof data !== "object" || data.v !== 1 ||
+          !Array.isArray(data.players) || data.players.length !== 2) {
+        return null;
+      }
+      var seen = new Set();
+      var names = [];
+      var castles = [];
+      var golds = [];
+      var zones = [];
+      for (var i = 0; i < 2; i++) {
+        var player = data.players[i];
+        if (!player || typeof player !== "object" ||
+            typeof player.name !== "string" ||
+            !Number.isInteger(player.castle) ||
+            player.castle < 0 || player.castle >= HOTA_CASTLES.length ||
+            typeof player.gold !== "number" || !Number.isFinite(player.gold) ||
+            player.gold < 0 || player.gold > TOTAL_GOLD ||
+            !Array.isArray(player.cards)) {
+          return null;
+        }
+        var list = [];
+        for (var j = 0; j < player.cards.length; j++) {
+          var index = player.cards[j];
+          if (!Number.isInteger(index) || index < 0 ||
+              index >= this.deck.length || seen.has(index)) {
+            return null;
+          }
+          seen.add(index);
+          list.push(index);
+        }
+        names.push(player.name.trim().slice(0, 24) || "Игрок");
+        castles.push(player.castle);
+        golds.push(Math.trunc(player.gold));
+        zones.push(list);
+      }
+      var shared = [];
+      if (data.shared !== undefined) {
+        if (!Array.isArray(data.shared)) {
+          return null;
+        }
+        for (var k = 0; k < data.shared.length; k++) {
+          var sharedIndex = data.shared[k];
+          if (!Number.isInteger(sharedIndex) || sharedIndex < 0 ||
+              sharedIndex >= this.deck.length || seen.has(sharedIndex)) {
+            return null;
+          }
+          seen.add(sharedIndex);
+          shared.push(sharedIndex);
+        }
+      }
+      if (zones[0].length + zones[1].length > MAX_INDIVIDUAL ||
+          shared.length > MAX_SHARED) {
+        return null;
+      }
+      return {
+        names: names,
+        castles: castles,
+        golds: golds,
+        zones: zones,
+        shared: shared,
+        picked: (data.picked === "left" || data.picked === "right")
+          ? data.picked : null
+      };
+    }
+
+    applyStaticView(data) {
+      var view = this.normalizeViewData(data);
+      if (!view) {
+        this.showViewError("Некорректные данные расклада в ссылке.");
+        return;
+      }
+      this.staticView = true;
+      this.viewError = "";
+      this.viewNames = { left: view.names[0], right: view.names[1] };
+      this.roundNo = 1;
+      this.phase = "result";
+      this.picked = view.picked;
+      this.cards = this.deck.slice();
+      this.zones = {
+        left: view.zones[0].slice(),
+        right: view.zones[1].slice()
+      };
+      this.shared = view.shared.slice().sort(function (a, b) { return a - b; });
+      this.indTotal = this.zones.left.length + this.zones.right.length;
+      this.sharedTotal = this.shared.length;
+      this.splitterId = null;
+      this.splitterName = view.names[0];
+      this.chooserId = null;
+      this.chooserName = "";
+      this.money = { left: view.golds[0], right: view.golds[1] };
+      this.setups = {
+        left: {
+          color: "Красный",
+          castle: HOTA_CASTLES[view.castles[0]],
+          money: this.money.left
+        },
+        right: {
+          color: "Синий",
+          castle: HOTA_CASTLES[view.castles[1]],
+          money: this.money.right
+        }
+      };
+      this.selected = null;
+      this.castleSelected = null;
+      document.body.classList.add("view-mode");
+      this.syncMoneyVars();
+      this.refresh();
+    }
+
+    showViewError(message) {
+      this.staticView = true;
+      this.viewError = message || "Не удалось прочитать расклад из ссылки.";
+      this.phase = "idle";
+      this.cards = [];
+      this.zones = { left: [], right: [] };
+      this.shared = [];
+      document.body.classList.add("view-mode");
+      this.refresh();
+    }
+
+    drawViewError() {
+      var wrap = el("div", "board-empty");
+      var title = el("div", "board-empty-title");
+      title.textContent = "Расклад не открылся";
+      var hint = el("div", "board-empty-hint");
+      hint.textContent = this.viewError +
+        " Откройте index.html без параметра view, чтобы создать новый расклад.";
+      wrap.append(title, hint);
+      this.board.append(wrap);
+    }
+
+    viewPlayerNames() {
+      if (this.staticView && this.viewNames) {
+        return { left: this.viewNames.left, right: this.viewNames.right };
+      }
+      var splitter = String(this.splitterName || "").trim() || "Игрок";
+      if (!this.chooserId) {
+        return { left: splitter, right: splitter };
+      }
+      var chooser = String(this.chooserName || "").trim() || "Игрок";
+      if (this.picked === "left") {
+        return { left: chooser, right: splitter };
+      }
+      if (this.picked === "right") {
+        return { left: splitter, right: chooser };
+      }
+      return { left: splitter, right: splitter };
+    }
+
+    cardDeckIndex(card) {
+      if (!card) {
+        return -1;
+      }
+      var index = this.deck.indexOf(card);
+      if (index !== -1) {
+        return index;
+      }
+      var byName = this.deckIndexByName.get(card.name);
+      return byName === undefined ? -1 : byName;
+    }
+
+    buildViewData() {
+      var names = this.viewPlayerNames();
+      var players = [];
+      for (var i = 0; i < SIDES.length; i++) {
+        var side = SIDES[i];
+        var castleIndex = HOTA_CASTLES.indexOf(this.setups[side].castle);
+        if (castleIndex < 0) {
+          throw new Error("неизвестный замок: " + this.setups[side].castle);
+        }
+        var cards = this.zones[side].map(function (index) {
+          var deckIndex = this.cardDeckIndex(this.cards[index]);
+          if (deckIndex < 0) {
+            throw new Error("не удалось определить карту");
+          }
+          return deckIndex;
+        }, this);
+        players.push({
+          name: names[side],
+          castle: castleIndex,
+          gold: this.money[side],
+          cards: cards
+        });
+      }
+      var shared = this.shared.map(function (index) {
+        var deckIndex = this.cardDeckIndex(this.cards[index]);
+        if (deckIndex < 0) {
+          throw new Error("не удалось определить общую карту");
+        }
+        return deckIndex;
+      }, this);
+      return {
+        v: 1,
+        picked: this.picked,
+        players: players,
+        shared: shared
+      };
+    }
+
+    buildViewUrl(data) {
+      var url = new URL(window.location.href);
+      url.search = "";
+      url.hash = "";
+      url.searchParams.set("view", packViewData(data));
+      return url.toString();
+    }
+
+    logViewLink() {
+      if (this.staticView || this.phase !== "result" || !this.cards.length) {
+        return null;
+      }
+      var key = this.boardSignature();
+      if (this.viewLinkKey === key) {
+        return null;
+      }
+      var url;
+      try {
+        url = this.buildViewUrl(this.buildViewData());
+      } catch (err) {
+        this.log("Не удалось собрать ссылку на расклад: " +
+          (err && err.message ? err.message : String(err)));
+        return null;
+      }
+      this.viewLinkKey = key;
+      this.logLink("Ссылка на расклад:", url);
+      if (window.console && console.log) {
+        console.log("Jebus Cross SD — ссылка на расклад:", url);
+      }
+      return url;
     }
 
     newDraft(individual, shared) {
@@ -1805,6 +2238,7 @@
       this.roundNo += 1;
       this.phase = "splitting";
       this.picked = null;
+      this.viewLinkKey = null;
       this.selected = null;
       this.castleSelected = null;
       this.zones = { left: [], right: [] };
@@ -2175,13 +2609,16 @@
       }
       this.announceResult(side);
       this.saveDraftTemplate(true);
+      this.logViewLink();
       this.refresh();
     }
 
     // ПАНЕЛИ И ТЕКСТЫ
     updateInfo() {
       var text;
-      if (this.phase === "idle") {
+      if (this.staticView) {
+        text = this.viewError ? "ОШИБКА\nССЫЛКИ" : "РАСКЛАД\nПРОСМОТР";
+      } else if (this.phase === "idle") {
         text = "НЕТ\nРАСКЛАДА";
       } else if (this.phase === "splitting") {
         text = this.isSplitter()
@@ -2198,6 +2635,12 @@
     }
 
     updateControls() {
+      if (this.staticView) {
+        this.btnDone.disabled = true;
+        this.btnNew.disabled = true;
+        this.syncNetWidgets();
+        return;
+      }
       var humanSplit = this.phase === "splitting" && this.isSplitter();
       this.btnDone.disabled = !humanSplit;
       this.btnNew.disabled = false;
@@ -2364,14 +2807,30 @@
     }
 
     // КОНСОЛЬ
-    addConsole(text, className) {
-      var line = el("div", "console-line" + (className ? " " + className : ""));
-      line.textContent = text;
+    appendConsoleLine(line) {
       this.consoleEl.append(line);
       while (this.consoleEl.children.length > CONSOLE_LIMIT) {
         this.consoleEl.firstElementChild.remove();
       }
       this.consoleEl.scrollTop = this.consoleEl.scrollHeight;
+    }
+
+    addConsole(text, className) {
+      var line = el("div", "console-line" + (className ? " " + className : ""));
+      line.textContent = text;
+      this.appendConsoleLine(line);
+    }
+
+    logLink(label, url) {
+      var line = el("div", "console-line sys");
+      line.append(document.createTextNode("> " + label + " "));
+      var link = document.createElement("a");
+      link.href = url;
+      link.textContent = url;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      line.append(link);
+      this.appendConsoleLine(line);
     }
 
     log(message) {
@@ -2829,6 +3288,7 @@
       var roundChanged = Number.isFinite(boardRound) && boardRound !== this.roundNo;
       if (sessionChanged || roundChanged) {
         this.resetTemplateState();
+        this.viewLinkKey = null;
       }
       if (sessionChanged) {
         this.sessionId = session;
@@ -2903,6 +3363,7 @@
       if (this.phase === "result" && this.picked) {
         // Партнёр выбирающего тоже сохраняет готовый шаблон у себя.
         this.saveDraftTemplate(false);
+        this.logViewLink();
       }
       if (!this.netSynced) {
         this.netSynced = true;
@@ -2949,7 +3410,28 @@
       console.error("Набор карт пуст: проверьте js/data.js");
     }
 
-    window.draftApp = new DraftApp(deck, templateText);
+    var viewData = null;
+    var viewError = "";
+    try {
+      var params = new URLSearchParams(window.location.search);
+      if (params.has("view")) {
+        var packed = params.get("view") || "";
+        if (!packed) {
+          viewError = "В ссылке нет данных расклада.";
+        } else {
+          viewData = unpackViewData(packed);
+          if (!viewData || typeof viewData !== "object") {
+            viewData = null;
+            viewError = "Некорректные данные расклада в ссылке.";
+          }
+        }
+      }
+    } catch (err) {
+      viewError = "Не удалось прочитать данные расклада из ссылки.";
+      console.error("view:", err);
+    }
+
+    window.draftApp = new DraftApp(deck, templateText, viewData, viewError);
   }
 
   if (document.readyState === "loading") {
