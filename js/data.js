@@ -446,6 +446,28 @@ window.CARD_DECK_RAW = [
   },
   {
     "mutex_group": 9,
+    "name": "Не тормози и не спеши",
+    "image": "card_00mu2.jpg",
+    "type": "shared",
+    "main": "Заклинания «Медлительность» и «Ускорение» запрещены.",
+    "note": "Так же запрещены герои имеющие эти заклинания со старта",
+    "template": [
+      {
+        "mode": "append",
+        "path": "Pack\\Options\\Heroes",
+        "value": "-34 -37 -46 -60 -64 -66 -177 -74 -92 -107 -109 -176 -137 -143 -167 -187 -213",
+        "target": ""
+      },
+      {
+        "mode": "append",
+        "path": "Map\\Spells",
+        "value": "-53 -54",
+        "target": ""
+      }
+    ]
+  },
+  {
+    "mutex_group": 9,
     "name": "Без контроля",
     "image": "card_00ct1.jpg",
     "type": "shared",
