@@ -51,6 +51,24 @@ body {
   cursor: default;
 }
 
+/* СТАТИЧЕСКИЙ ПРОСМОТР РАСКЛАДА */
+body.view-mode #app {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+body.view-mode .sidebar {
+  display: none;
+}
+
+body.view-mode .board,
+body.view-mode .castle-plaque {
+  cursor: default;
+}
+
+body.view-mode .card-face {
+  cursor: zoom-in;
+}
+
 .board-empty {
   position: absolute;
   inset: 0;
@@ -186,6 +204,10 @@ body {
   color: #ff9484;
 }
 
+.gold-value {
+  display: none;
+}
+
 .gold-input {
   width: 74px;
   padding: 1px 2px;
@@ -216,6 +238,116 @@ body {
   padding: 2px;
   font-size: 24px;
   line-height: 1.1;
+}
+
+/* СТАТИЧЕСКИЙ ПРОСМОТР: ШАПКА ЗОНЫ */
+.view-header {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px 0;
+  box-sizing: border-box;
+  pointer-events: none;
+}
+
+.view-header-gold,
+.view-header-id {
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.view-header-gold {
+  align-items: center;
+  justify-content: center;
+}
+
+.view-header-id {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  text-align: center;
+}
+
+.view-header .zone-player {
+  position: static;
+  max-width: 100%;
+  padding: 0;
+  font-size: clamp(16px, 2vw, 20px);
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--gold);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-shadow: 0 1px 3px #000;
+}
+
+.view-header .zone-title {
+  position: static;
+  left: auto;
+  top: auto;
+  font-size: 12px;
+  line-height: 1.2;
+  letter-spacing: 1px;
+  text-align: center;
+}
+
+.view-header .gold-panel {
+  position: static;
+  flex: 0 0 auto;
+  gap: 3px;
+  padding: 3px 6px;
+  border-width: 1px;
+  border-radius: 8px;
+}
+
+.view-header .gold-meta {
+  min-width: 0;
+  align-items: center;
+  text-align: center;
+}
+
+.view-header .gold-label {
+  font-size: 7px;
+  letter-spacing: 0.4px;
+}
+
+.view-header .gold-delta {
+  display: block;
+  font-size: 12px;
+  line-height: 1.1;
+}
+
+.view-header .gold-value {
+  display: block;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.1;
+  color: #ffdf9e;
+}
+
+.view-header .gold-input {
+  display: none;
+}
+
+.view-header-stacked {
+  flex-direction: column-reverse;
+  justify-content: center;
+  gap: 3px;
+  padding: 4px 8px;
+}
+
+.view-header-stacked .view-header-gold,
+.view-header-stacked .view-header-id {
+  flex: 0 0 auto;
+  width: 100%;
 }
 
 /* БАННЕР ГОРОДА */
@@ -539,6 +671,13 @@ input:disabled {
 
 .console-line.err {
   color: #ff9a8a;
+}
+
+.console-line a {
+  color: #9ad0ff;
+  text-decoration: underline;
+  overflow-wrap: anywhere;
+  word-break: break-all;
 }
 
 .chat-bar {
@@ -867,6 +1006,17 @@ input:focus-visible {
     height: auto;
     min-height: 100vh;
     overflow: visible;
+  }
+
+  body.view-mode {
+    overflow: hidden;
+  }
+
+  body.view-mode #app {
+    grid-template-rows: 100vh;
+    height: 100vh;
+    min-height: 0;
+    overflow: hidden;
   }
 
   .sidebar {
