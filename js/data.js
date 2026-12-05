@@ -66,36 +66,33 @@ window.CARD_DECK_RAW = [
     "type": "individual",
     "main": "Устанавливает в этой зоне тип земли - Грязь. Обелиск встречается только здесь (ровно 1 на карту).",
     "template": [
-      {
-        "mode": "replace",
-        "path": "Zone\\Terrain\\Match to town",
-        "value": "",
-        "target": "$zone"
-      },
-      {
-        "mode": "replace",
-        "path": "Zone\\Terrain\\Dirt",
-        "value": "x",
-        "target": "$zone"
-      },
-      {
-        "mode": "append",
-        "path": "Zone\\Options\\Objects",
-        "value": "-57 0",
-        "target": "$opposite_zone"
-      },
-      {
-        "mode": "append",
-        "path": "Zone\\Options\\Objects",
-        "value": "-57 0",
-        "target": "4"
-      },
-      {
-        "mode": "append",
-        "path": "Zone\\Options\\Objects",
-        "value": "-57 0",
-        "target": "5"
-      }
+      {"mode": "replace","path": "Zone\\Terrain\\Match to town","value": "","target": "$zone"},
+      {"mode": "replace","path": "Zone\\Terrain\\Dirt","value": "x","target": "$zone"},
+      {"mode": "append","path": "Zone\\Options\\Objects","value": "-57 0","target": "$opposite_zone"},
+      {"mode": "append","path": "Zone\\Options\\Objects","value": "-57 0","target": "4"},
+      {"mode": "append","path": "Zone\\Options\\Objects","value": "-57 0","target": "5"}
+    ]
+  },
+  {
+    "mutex_group": [3,17],
+    "name": "Пустыня желаний",
+    "image": "card_00pz5.jpg",
+    "type": "shared",
+    "main": "Устанавливает во всех зонах тип земли - Песок. На каждой зоне закреплено 10 Древних Ламп.",
+    "template": [
+      {"mode": "replace","path": "Zone\\Terrain\\Match to town","value": "","target": "2"},
+      {"mode": "replace","path": "Zone\\Terrain\\Match to town","value": "","target": "3"},
+      {"mode": "replace","path": "Zone\\Terrain\\Match to town","value": "","target": "4"},
+      {"mode": "replace","path": "Zone\\Terrain\\Match to town","value": "","target": "5"},
+      {"mode": "replace","path": "Zone\\Terrain\\Sand","value": "x","target": "2"},
+      {"mode": "replace","path": "Zone\\Terrain\\Sand","value": "x","target": "3"},
+      {"mode": "replace","path": "Zone\\Terrain\\Sand","value": "x","target": "4"},
+      {"mode": "replace","path": "Zone\\Terrain\\Sand","value": "x","target": "5"},
+      {"mode": "append","path": "Zone\\Options\\Objects","value": "+145 0 d 99999 d 10 8191","target":"1"},
+      {"mode": "replace","path": "Zone\\Options\\Objects","find": "+145 0 d d d d d","value": "+145 0 d 99999 d 10 8191","target":"2"},
+      {"mode": "replace","path": "Zone\\Options\\Objects","find": "+145 0 d d d d d","value": "+145 0 d 99999 d 10 8191","target":"3"},
+      {"mode": "replace","path": "Zone\\Options\\Objects","find": "+145 0 d d d d d","value": "+145 0 d 99999 d 10 8191","target":"4"},
+      {"mode": "replace","path": "Zone\\Options\\Objects","find": "+145 0 d d d d d","value": "+145 0 d 99999 d 10 8191","target":"5"},
     ]
   },
   {

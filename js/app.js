@@ -56,306 +56,33 @@
   // Названия групп взаимоисключающих карт заданы в js/data.js.
   var MUTEX_GROUP_TITLES = window.MUTEX_GROUP_TITLES || {};
 
-  // ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ
-  function clamp(value, low, high) {
-    return Math.max(low, Math.min(high, value));
-  }
+  // ОБЩИЕ ФУНКЦИИ ИЗ js/lib.js
+  var lib = window.JCSDLib;
+  var clamp = lib.clamp;
+  var otherSide = lib.otherSide;
+  var pluralRu = lib.pluralRu;
+  var cardFontRange = lib.cardFontRange;
+  var randInt = lib.randInt;
+  var randomChoice = lib.randomChoice;
+  var shuffle = lib.shuffle;
+  var uuidHex = lib.uuidHex;
+  var stableStringify = lib.stableStringify;
+  var packViewData = lib.packViewData;
+  var unpackViewData = lib.unpackViewData;
+  var toInteger = lib.toInteger;
+  var fmtGold = lib.fmtGold;
+  var roomSlug = lib.roomSlug;
+  var imageSrc = lib.imageSrc;
+  var el = lib.el;
+  var setPos = lib.setPos;
+  var closestFrom = lib.closestFrom;
+  var compareVersion = lib.compareVersion;
 
-  function otherSide(side) {
-    return side === "left" ? "right" : "left";
-  }
-
-  function pluralRu(count, one, few, many) {
-    var mod100 = Math.abs(count) % 100;
-    var mod10 = mod100 % 10;
-    if (mod100 > 10 && mod100 < 20) {
-      return many;
-    }
-    if (mod10 > 1 && mod10 < 5) {
-      return few;
-    }
-    if (mod10 === 1) {
-      return one;
-    }
-    return many;
-  }
-
-  // Кегль зависит от обоих измерений карты: на маленьких картах текст
-  // остаётся читаемым, на увеличенной копии — занимает больше места.
-  function cardFontRange(width, height, title) {
-    var shortSide = Math.min(width, height);
-    if (title) {
-      return [
-        clamp(Math.round(width * 0.105 + shortSide * 0.025), 8, 30),
-        clamp(Math.round(width * 0.048), 6, 12)
-      ];
-    }
-    return [
-      clamp(Math.round(width * 0.070 + shortSide * 0.018), 7, 22),
-      clamp(Math.round(width * 0.042), 5, 10)
-    ];
-  }
-
-  function randInt(low, high) {
-    return low + Math.floor(Math.random() * (high - low + 1));
-  }
-
-  function randomChoice(list) {
-    return list[Math.floor(Math.random() * list.length)];
-  }
-
-  function shuffle(list) {
-    for (var i = list.length - 1; i > 0; i--) {
-      var j = Math.floor(Math.random() * (i + 1));
-      var tmp = list[i];
-      list[i] = list[j];
-      list[j] = tmp;
-    }
-    return list;
-  }
-
-  function uuidHex() {
-    if (window.crypto && window.crypto.getRandomValues) {
-      var bytes = new Uint8Array(16);
-      window.crypto.getRandomValues(bytes);
-      return Array.prototype.map.call(bytes, function (byte) {
-        return byte.toString(16).padStart(2, "0");
-      }).join("");
-    }
-    return Math.random().toString(16).slice(2) + Date.now().toString(16);
-  }
-
-  function stableStringify(value) {
-    if (value === null || typeof value !== "object") {
-      return JSON.stringify(value);
-    }
-    if (Array.isArray(value)) {
-      return "[" + value.map(stableStringify).join(",") + "]";
-    }
-    return "{" + Object.keys(value).sort().map(function (key) {
-      return JSON.stringify(key) + ":" + stableStringify(value[key]);
-    }).join(",") + "}";
-  }
-
-  // Base85 для ссылки на статический расклад.
-  // Алфавит RFC 1924; в URL данные кодируются через URLSearchParams.
-  var BASE85_ALPHABET =
-    "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz" +
-    "!#$%&()*+-;<=>?@^_`{|}~";
-
-  function utf8Encode(text) {
-    return new TextEncoder().encode(text);
-  }
-
-  function utf8Decode(bytes) {
-    return new TextDecoder("utf-8").decode(bytes);
-  }
-
-  function base85Encode(bytes) {
-    var out = "";
-    for (var i = 0; i < bytes.length; i += 4) {
-      var value = 0;
-      for (var j = 0; j < 4; j++) {
-        value = value * 256 + (i + j < bytes.length ? bytes[i + j] : 0);
-      }
-      var chars = "";
-      for (var k = 0; k < 5; k++) {
-        chars = BASE85_ALPHABET.charAt(value % 85) + chars;
-        value = Math.floor(value / 85);
-      }
-      out += chars;
-    }
-    return out;
-  }
-
-  function base85Decode(text) {
-    if (!text || text.length % 5 !== 0) {
-      throw new Error("bad base85 length");
-    }
-    var bytes = [];
-    for (var i = 0; i < text.length; i += 5) {
-      var value = 0;
-      for (var j = 0; j < 5; j++) {
-        var digit = BASE85_ALPHABET.indexOf(text.charAt(i + j));
-        if (digit < 0) {
-          throw new Error("bad base85 char");
-        }
-        value = value * 85 + digit;
-      }
-      bytes.push(
-        (value >>> 24) & 255,
-        (value >>> 16) & 255,
-        (value >>> 8) & 255,
-        value & 255
-      );
-    }
-    return new Uint8Array(bytes);
-  }
-
-  function packViewData(data) {
-    var body = utf8Encode(JSON.stringify(data));
-    var framed = new Uint8Array(body.length + 4);
-    framed[0] = (body.length >>> 24) & 255;
-    framed[1] = (body.length >>> 16) & 255;
-    framed[2] = (body.length >>> 8) & 255;
-    framed[3] = body.length & 255;
-    framed.set(body, 4);
-    return base85Encode(framed);
-  }
-
-  function unpackViewData(text) {
-    var framed = base85Decode(text);
-    if (framed.length < 4) {
-      throw new Error("bad view data");
-    }
-    var length = (
-      (framed[0] << 24) | (framed[1] << 16) | (framed[2] << 8) | framed[3]
-    ) >>> 0;
-    if (length > framed.length - 4) {
-      throw new Error("bad view length");
-    }
-    return JSON.parse(utf8Decode(framed.subarray(4, 4 + length)));
-  }
-
-  function toInteger(value) {
-    if (typeof value === "number" && Number.isInteger(value)) {
-      return value;
-    }
-    if (typeof value === "string" && /^-?\d+$/.test(value.trim())) {
-      return parseInt(value, 10);
-    }
-    throw new Error("bad integer");
-  }
-
-  function fmtGold(value) {
-    return String(Math.trunc(value)).replace(/\B(?=(\d{3})+(?!\d))/g, "\u2009");
-  }
-
-  function roomSlug(room) {
-    var slug = String(room || "").trim().toLowerCase()
-      .replace(/[^\p{L}\p{N}_-]+/gu, "-")
-      .replace(/^-+|-+$/g, "");
-    return slug.slice(0, 32) || "general";
-  }
-
-  function imageSrc(name) {
-    return "img/" + encodeURIComponent(String(name || ""));
-  }
-
-  function el(tag, className) {
-    var node = document.createElement(tag);
-    if (className) {
-      node.className = className;
-    }
-    return node;
-  }
-
-  function setPos(node, x, y, width, height) {
-    node.style.left = Math.round(x) + "px";
-    node.style.top = Math.round(y) + "px";
-    node.style.width = Math.round(width) + "px";
-    node.style.height = Math.round(height) + "px";
-  }
-
-  function closestFrom(target, selector) {
-    var node = target;
-    if (!node || node.nodeType !== 1) {
-      node = node && node.parentElement;
-    }
-    return node ? node.closest(selector) : null;
-  }
-
-  // КАРТЫ
-  // Карта может входить сразу в несколько групп мьютексов.
-  // Поддерживаются поля mutex_groups и mutex_group; значение — число или массив чисел.
-  function cardMutexGroups(raw) {
-    var groups = [];
-    function add(value) {
-      if (Array.isArray(value)) {
-        value.forEach(add);
-        return;
-      }
-      if (typeof value === "string" && /[,;]/.test(value)) {
-        value.split(/[,;]/).forEach(add);
-        return;
-      }
-      var number = parseInt(value, 10);
-      if (Number.isFinite(number) && number > 0 && groups.indexOf(number) === -1) {
-        groups.push(number);
-      }
-    }
-    if (raw) {
-      add(raw.mutex_groups);
-      add(raw.mutex_group);
-    }
-    return groups;
-  }
-
-  function cardType(raw) {
-    var value = raw.type;
-    if (value === undefined || value === null) {
-      value = raw.kind;
-    }
-    value = String(value === undefined || value === null ? "" : value).trim().toLowerCase();
-    return (value === SHARED || value === "общая") ? SHARED : INDIVIDUAL;
-  }
-
-  function normalizeCard(raw) {
-    if (raw && typeof raw === "object" && !Array.isArray(raw)) {
-      // main — основной текст, note — дополнительное пояснение.
-      // short/long поддерживаются для совместимости со старыми досками.
-      var mainText = String(raw.main != null ? raw.main : (raw.short || ""));
-      var noteText = String(raw.note != null ? raw.note : (raw.long || ""));
-      var bare = function (text) {
-        return text.trim().replace(/[\s.]+$/, "");
-      };
-      if (bare(noteText) === bare(mainText)) {
-        noteText = "";
-      }
-      var groups = cardMutexGroups(raw);
-      return {
-        mutex_groups: groups,
-        mutex_group: groups.length ? groups[0] : 0,
-        name: (String(raw.name || "").trim() || "Карта").slice(0, 60),
-        image: String(raw.image || ""),
-        type: cardType(raw),
-        main: mainText.slice(0, 300),
-        note: noteText.slice(0, 600),
-        template: window.TemplateTool.normalizeTemplate(raw.template)
-      };
-    }
-    if (Array.isArray(raw) && raw.length === 2) {
-      var desc = String(raw[1] || "");
-      return {
-        mutex_groups: [],
-        mutex_group: 0,
-        name: desc.slice(0, 60),
-        image: "",
-        type: INDIVIDUAL,
-        main: desc.slice(0, 300),
-        note: "",
-        template: []
-      };
-    }
-    throw new Error("bad card");
-  }
-
-  // ЗАГРУЗКА ДАННЫХ
-  // Все данные встроены в js/data.js: набор карт и шаблон в base64.
-  // Сетевые запросы не нужны и не делаются — работает и по file://.
-
-  function loadDeckRaw() {
-    return Array.isArray(window.CARD_DECK_RAW) ? window.CARD_DECK_RAW : [];
-  }
-
-  function loadTemplateText() {
-    if (window.TEMPLATE_B64) {
-      return window.TemplateTool.decodeCp1251(
-        window.TemplateTool.base64ToBytes(window.TEMPLATE_B64)
-      );
-    }
-    throw new Error("Не найден шаблон в js/data.js");
-  }
+  // ФУНКЦИИ РАБОТЫ С КАРТАМИ И ДАННЫМИ ИЗ js/lib.js
+  var cardMutexGroups = lib.cardMutexGroups;
+  var normalizeCard = lib.normalizeCard;
+  var loadDeckRaw = lib.loadDeckRaw;
+  var loadTemplateText = lib.loadTemplateText;
 
   // ПРИЛОЖЕНИЕ
   class DraftApp {
@@ -373,6 +100,7 @@
       this.staticView = false;
       this.viewError = viewError || "";
       this.viewNames = null;
+      this.viewActions = null;
       this.viewLinkKey = null;
 
       this.roundNo = 0;
@@ -1034,9 +762,15 @@
         header.style.height = this.zoneHeaderTop() + "px";
         var goldHalf = el("div", "view-header-gold");
         var idHalf = el("div", "view-header-id");
+        var playerLine = el("div", "view-player-line");
         var playerName = el("div", "zone-player");
         playerName.textContent = this.viewNames[side];
-        idHalf.append(playerName, title);
+        var actionPicked = this.viewActions && this.viewActions[side] === "p";
+        var action = el("span", "zone-action " +
+          (actionPicked ? "zone-action-picked" : "zone-action-split"));
+        action.textContent = actionPicked ? "выбирал" : "делил";
+        playerLine.append(playerName, action);
+        idHalf.append(playerLine, title);
         goldHalf.append(gold.panel);
         header.append(goldHalf, idHalf);
         zone.append(header);
@@ -1109,10 +843,13 @@
       }
       var goldPanel = goldHalf.querySelector(".gold-panel");
       var playerName = idHalf.querySelector(".zone-player");
+      var action = idHalf.querySelector(".zone-action");
       var title = idHalf.querySelector(".zone-title");
       var goldNeed = goldPanel ? goldPanel.offsetWidth : 0;
+      var nameNeed = playerName ? playerName.scrollWidth : 0;
+      var actionNeed = action ? action.offsetWidth : 0;
       var idNeed = Math.max(
-        playerName ? playerName.scrollWidth : 0,
+        nameNeed + (actionNeed ? actionNeed + 6 : 0),
         title ? title.scrollWidth : 0
       );
       var half = goldHalf.clientWidth;
@@ -1992,11 +1729,13 @@
     }
 
     // СТАТИЧЕСКИЙ ПРОСМОТР РАСКЛАДА
-    // Схема view-данных: { v: 1, picked, players: [{ name, castle, gold,
-    // cards: [индекс карты в deck] }], shared: [индекс карты в deck] }.
+    // Компактная схема view-данных:
+    // { v: 1, p: [{ n, c, g, k: [индекс], a: "p"|"s" }], s: [индекс] }.
+    // n — имя, c — индекс замка, g — золото, k — карты,
+    // a — действие: "p" (выбирал) или "s" (делил), s — общие карты.
     normalizeViewData(data) {
       if (!data || typeof data !== "object" || data.v !== 1 ||
-          !Array.isArray(data.players) || data.players.length !== 2) {
+          !Array.isArray(data.p) || data.p.length !== 2) {
         return null;
       }
       var seen = new Set();
@@ -2004,20 +1743,22 @@
       var castles = [];
       var golds = [];
       var zones = [];
+      var actions = [];
       for (var i = 0; i < 2; i++) {
-        var player = data.players[i];
+        var player = data.p[i];
         if (!player || typeof player !== "object" ||
-            typeof player.name !== "string" ||
-            !Number.isInteger(player.castle) ||
-            player.castle < 0 || player.castle >= HOTA_CASTLES.length ||
-            typeof player.gold !== "number" || !Number.isFinite(player.gold) ||
-            player.gold < 0 || player.gold > TOTAL_GOLD ||
-            !Array.isArray(player.cards)) {
+            typeof player.n !== "string" ||
+            !Number.isInteger(player.c) ||
+            player.c < 0 || player.c >= HOTA_CASTLES.length ||
+            typeof player.g !== "number" || !Number.isFinite(player.g) ||
+            player.g < 0 || player.g > TOTAL_GOLD ||
+            !Array.isArray(player.k) ||
+            (player.a !== "p" && player.a !== "s")) {
           return null;
         }
         var list = [];
-        for (var j = 0; j < player.cards.length; j++) {
-          var index = player.cards[j];
+        for (var j = 0; j < player.k.length; j++) {
+          var index = player.k[j];
           if (!Number.isInteger(index) || index < 0 ||
               index >= this.deck.length || seen.has(index)) {
             return null;
@@ -2025,18 +1766,19 @@
           seen.add(index);
           list.push(index);
         }
-        names.push(player.name.trim().slice(0, 24) || "Игрок");
-        castles.push(player.castle);
-        golds.push(Math.trunc(player.gold));
+        names.push(player.n.trim().slice(0, 24) || "Игрок");
+        castles.push(player.c);
+        golds.push(Math.trunc(player.g));
         zones.push(list);
+        actions.push(player.a);
       }
       var shared = [];
-      if (data.shared !== undefined) {
-        if (!Array.isArray(data.shared)) {
+      if (data.s !== undefined) {
+        if (!Array.isArray(data.s)) {
           return null;
         }
-        for (var k = 0; k < data.shared.length; k++) {
-          var sharedIndex = data.shared[k];
+        for (var k = 0; k < data.s.length; k++) {
+          var sharedIndex = data.s[k];
           if (!Number.isInteger(sharedIndex) || sharedIndex < 0 ||
               sharedIndex >= this.deck.length || seen.has(sharedIndex)) {
             return null;
@@ -2055,8 +1797,7 @@
         golds: golds,
         zones: zones,
         shared: shared,
-        picked: (data.picked === "left" || data.picked === "right")
-          ? data.picked : null
+        actions: actions
       };
     }
 
@@ -2069,9 +1810,11 @@
       this.staticView = true;
       this.viewError = "";
       this.viewNames = { left: view.names[0], right: view.names[1] };
+      this.viewActions = { left: view.actions[0], right: view.actions[1] };
       this.roundNo = 1;
       this.phase = "result";
-      this.picked = view.picked;
+      this.picked = view.actions[0] === "p" ? "left" :
+        (view.actions[1] === "p" ? "right" : null);
       this.cards = this.deck.slice();
       this.zones = {
         left: view.zones[0].slice(),
@@ -2173,10 +1916,11 @@
           return deckIndex;
         }, this);
         players.push({
-          name: names[side],
-          castle: castleIndex,
-          gold: this.money[side],
-          cards: cards
+          n: names[side],
+          c: castleIndex,
+          g: this.money[side],
+          k: cards,
+          a: this.picked === side ? "p" : "s"
         });
       }
       var shared = this.shared.map(function (index) {
@@ -2188,9 +1932,8 @@
       }, this);
       return {
         v: 1,
-        picked: this.picked,
-        players: players,
-        shared: shared
+        p: players,
+        s: shared
       };
     }
 
@@ -3371,16 +3114,6 @@
       }
       return "applied";
     }
-  }
-
-  function compareVersion(aRev, aOrigin, bRev, bOrigin) {
-    if (aRev !== bRev) {
-      return aRev < bRev ? -1 : 1;
-    }
-    if (aOrigin === bOrigin) {
-      return 0;
-    }
-    return aOrigin < bOrigin ? -1 : 1;
   }
 
   // ЗАПУСК
