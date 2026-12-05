@@ -23,7 +23,8 @@
     <aside class="sidebar">
       <div id="info" class="info">НЕТ<br>РАСКЛАДА</div>
 
-      <section class="connect" aria-label="Подключение к комнате">
+      <section class="panel-block connect" aria-labelledby="connect-title">
+        <h2 id="connect-title" class="panel-title">Подключение</h2>
         <div class="connect-field">
           <label class="connect-label" for="net-name">Имя</label>
           <input id="net-name" type="text" maxlength="24" value="Игрок"
@@ -40,25 +41,29 @@
         </div>
       </section>
 
-      <div id="console" class="console" role="log" aria-live="polite"></div>
+      <section class="panel-block draft-actions" aria-labelledby="draft-actions-title">
+        <h2 id="draft-actions-title" class="panel-title">Расклад</h2>
+        <div class="action-grid">
+          <button id="btn-new" class="btn btn-accent" type="button">Новый расклад</button>
+          <button id="btn-done" class="btn btn-accent" type="button" disabled>Готово</button>
+          <button id="btn-cards" class="btn cards-btn btn-wide" type="button">База карт</button>
+          <button id="btn-template" class="btn template-btn btn-wide" type="button" hidden>
+            Скачать шаблон .h3t
+          </button>
+        </div>
+      </section>
 
-      <div class="chat-bar">
-        <input id="chat-input" type="text" maxlength="500"
-               placeholder="Сообщение в комнату" autocomplete="off" disabled>
-        <button id="btn-send" class="btn" type="button" disabled>Отправить</button>
-        <button id="btn-coin" class="btn" type="button" disabled>Бросить монетку</button>
-      </div>
+      <section class="panel-block chat-section" aria-labelledby="chat-title">
+        <h2 id="chat-title" class="panel-title">Чат</h2>
+        <div id="console" class="console" role="log" aria-live="polite"></div>
 
-      <div class="actions">
-        <button id="btn-done" class="btn btn-accent" type="button" disabled>Готово</button>
-        <button id="btn-new" class="btn btn-accent" type="button">Новый расклад</button>
-      </div>
-
-      <button id="btn-cards" class="btn cards-btn" type="button">База карт</button>
-
-      <button id="btn-template" class="btn template-btn" type="button" hidden>
-        Скачать шаблон .h3t
-      </button>
+        <div class="chat-bar">
+          <input id="chat-input" type="text" maxlength="500"
+                 placeholder="Сообщение в комнату" autocomplete="off" disabled>
+          <button id="btn-send" class="btn" type="button" disabled>Отправить</button>
+          <button id="btn-coin" class="btn" type="button" disabled>Бросить монетку</button>
+        </div>
+      </section>
     </aside>
   </div>
 
