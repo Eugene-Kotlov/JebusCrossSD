@@ -289,6 +289,44 @@ body.view-mode .card-face {
   text-shadow: 0 1px 3px #000;
 }
 
+.view-header .view-player-line {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.view-header .view-player-line .zone-player {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.view-header .zone-action {
+  flex: 0 0 auto;
+  padding: 1px 5px;
+  border: 1px solid rgba(200, 168, 110, 0.35);
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.35);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: 0.3px;
+  white-space: nowrap;
+  text-shadow: 0 1px 2px #000;
+}
+
+.view-header .zone-action-picked {
+  color: #ffe0a0;
+  border-color: rgba(255, 208, 120, 0.55);
+}
+
+.view-header .zone-action-split {
+  color: #b9c0cb;
+  border-color: rgba(170, 185, 205, 0.35);
+}
+
 .view-header .zone-title {
   position: static;
   left: auto;
