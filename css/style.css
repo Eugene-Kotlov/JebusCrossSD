@@ -4,7 +4,6 @@
   --bg: #1a1009;
   --panel-bg: #2a1a0e;
   --panel-edge: #7a5431;
-  --console-bg: #160e08;
   --console-fg: #d8c39a;
   --gold: #e6bf74;
   --text: #f3e2c0;
@@ -36,13 +35,14 @@ body {
   grid-template-columns: minmax(0, 1fr) 360px;
   height: 100vh;
   overflow: hidden;
+  background: var(--bg) url("../img/DiBoxBck.jpg") repeat;
 }
 
 /* ПОЛЕ */
 .board {
   position: relative;
   overflow: hidden;
-  background: var(--bg) url("../img/DiBoxBck.jpg") repeat;
+  background: transparent;
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
@@ -581,13 +581,32 @@ body.view-mode .card-face {
 .sidebar {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
   min-height: 0;
-  margin: 12px 12px 12px 0;
+  margin: 0;
+  padding: 12px 12px 12px 4px;
+  background: transparent;
+  border: 0;
+}
+
+.panel-block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
   padding: 10px;
-  background: var(--panel-bg);
-  border: 1px solid var(--panel-edge);
+  background: rgba(28, 17, 9, 0.62);
+  border: 1px solid rgba(122, 84, 49, 0.55);
   border-radius: 6px;
+}
+
+.panel-title {
+  margin: 0;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1.2px;
+  line-height: 1;
+  text-transform: uppercase;
 }
 
 .info {
@@ -596,8 +615,9 @@ body.view-mode .card-face {
   align-items: center;
   justify-content: center;
   padding: 8px;
-  background: #3a2413;
-  border-radius: 4px;
+  background: rgba(58, 36, 19, 0.7);
+  border: 1px solid rgba(122, 84, 49, 0.55);
+  border-radius: 6px;
   color: var(--gold);
   font-size: 15px;
   font-weight: 700;
@@ -606,13 +626,7 @@ body.view-mode .card-face {
 }
 
 .connect {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 8px;
-  background: #221507;
-  border: 1px solid var(--panel-edge);
-  border-radius: 4px;
+  gap: 8px;
 }
 
 .connect-field {
@@ -672,8 +686,8 @@ input:disabled {
   min-height: 100px;
   overflow-y: auto;
   padding: 8px;
-  background: var(--console-bg);
-  border: 1px solid var(--panel-edge);
+  background: rgba(22, 14, 8, 0.82);
+  border: 1px solid rgba(122, 84, 49, 0.55);
   border-radius: 4px;
   color: var(--console-fg);
   font-family: Consolas, "Courier New", monospace;
@@ -681,6 +695,15 @@ input:disabled {
   line-height: 1.45;
   white-space: pre-wrap;
   overflow-wrap: break-word;
+}
+
+.chat-section {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.chat-section .console {
+  flex: 1 1 auto;
 }
 
 .console-line {
@@ -769,15 +792,19 @@ input:disabled {
   color: #a99578;
 }
 
-.actions {
+.action-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 6px;
 }
 
-.actions .btn {
-  min-height: 42px;
+.action-grid .btn {
+  min-height: 40px;
   font-size: 14px;
+}
+
+.action-grid .btn-wide {
+  grid-column: 1 / -1;
 }
 
 .template-btn {
@@ -1058,7 +1085,8 @@ input:focus-visible {
   }
 
   .sidebar {
-    margin: 0 12px 12px;
+    margin: 0;
+    padding: 12px;
     max-height: none;
     overflow: visible;
   }
