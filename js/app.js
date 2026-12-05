@@ -309,10 +309,6 @@
       }
     }
 
-    moneyDelta(side) {
-      return Math.trunc(this.setups[side].money) - START_GOLD;
-    }
-
     updateMoneyMarks() {
       var self = this;
       SIDES.forEach(function (side) {
@@ -320,7 +316,7 @@
         if (!panel) {
           return;
         }
-        var change = self.moneyDelta(side);
+        var change = self.money[side] - START_GOLD;
         var text = "±0";
         var extra = "";
         if (change > 0) {
@@ -2552,9 +2548,7 @@
     // КОНСОЛЬ
     appendConsoleLine(line) {
       this.consoleEl.append(line);
-      while (this.consoleEl.children.length > CONSOLE_LIMIT) {
-        this.consoleEl.firstElementChild.remove();
-      }
+      while (this.consoleEl.children.length > CONSOLE_LIMIT) this.consoleEl.firstElementChild.remove();
       this.consoleEl.scrollTop = this.consoleEl.scrollHeight;
     }
 
@@ -2568,10 +2562,7 @@
       var line = el("div", "console-line sys");
       line.append(document.createTextNode("> " + label + " "));
       var link = document.createElement("a");
-      link.href = url;
-      link.textContent = url;
-      link.target = "_blank";
-      link.rel = "noopener noreferrer";
+      link.href = url; link.textContent = url; link.target = "_blank"; link.rel = "noopener noreferrer";
       line.append(link);
       this.appendConsoleLine(line);
     }
@@ -2580,9 +2571,7 @@
       this.addConsole("> " + message, "sys");
     }
 
-    chatLine(text, tag) {
-      this.addConsole(text, tag || "chat");
-    }
+    chatLine(text, tag) { this.addConsole(text, tag || "chat"); }
 
     // СЕТЬ: MQTT
     setNetStatus(text, color) {
