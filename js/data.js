@@ -549,6 +549,15 @@ window.CARD_DECK_RAW = [
       {"mode": "replace", "path": "Zone\\Minimum mines\\Gold", "value": "14", "target": "$zone"}
     ]
   },
+  {
+    "mutex_group": 26,
+    "name": "Без магии на ГО",
+    "image": "card_00bm1.jpg",
+    "type": "shared",
+    "main": "Герои не могут использовать магию в бою c ГО и АО.",
+    "note": "Это не касается существ которые могут применять магию.\nДоговорённость, не изменение шаблона.",
+    "template": []
+  },
 ];
 
 window.MUTEX_GROUP_TITLES = {
@@ -577,4 +586,5 @@ window.MUTEX_GROUP_TITLES = {
   23: "Земля сокровищницы",
   24: "Алые башни",
   25: "Шахты",
+  26: "Магия на ГО",
 };
