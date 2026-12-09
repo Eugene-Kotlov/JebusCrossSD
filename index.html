@@ -25,19 +25,30 @@
 
       <section class="panel-block connect" aria-labelledby="connect-title">
         <h2 id="connect-title" class="panel-title">Подключение</h2>
-        <div class="connect-field">
-          <label class="connect-label" for="net-name">Имя</label>
-          <input id="net-name" type="text" maxlength="24" value="Игрок"
-                 autocomplete="off" spellcheck="false">
+
+        <div id="connect-form" class="connect-form">
+          <div class="connect-field">
+            <label class="connect-label" for="net-name">Имя</label>
+            <input id="net-name" type="text" maxlength="24" value="Игрок"
+                   autocomplete="off" spellcheck="false">
+          </div>
+          <div class="connect-field">
+            <label class="connect-label" for="net-room">Комната</label>
+            <input id="net-room" type="password" maxlength="32" value="jebus"
+                   autocomplete="off" spellcheck="false">
+          </div>
+          <div class="connect-row">
+            <button id="btn-connect" class="btn btn-accent" type="button">Подключиться</button>
+            <span id="net-status" class="net-status">не подключено</span>
+          </div>
         </div>
-        <div class="connect-field">
-          <label class="connect-label" for="net-room">Комната</label>
-          <input id="net-room" type="password" maxlength="32" value="jebus"
-                 autocomplete="off" spellcheck="false">
-        </div>
-        <div class="connect-row">
-          <button id="btn-connect" class="btn btn-accent" type="button">Подключиться</button>
-          <span id="net-status" class="net-status">не подключено</span>
+
+        <div id="connect-online" class="connect-online" hidden>
+          <div class="connect-person">
+            <span id="net-player-name" class="connect-name">Игрок</span>
+            <span class="connect-state"><span class="status-dot" aria-hidden="true"></span>в сети</span>
+          </div>
+          <button id="btn-disconnect" class="btn btn-disconnect" type="button">Отключиться</button>
         </div>
       </section>
 
