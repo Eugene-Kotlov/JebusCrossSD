@@ -189,6 +189,10 @@
       this.roomInput = document.getElementById("net-room");
       this.netStatusEl = document.getElementById("net-status");
       this.btnConnect = document.getElementById("btn-connect");
+      this.connectForm = document.getElementById("connect-form");
+      this.connectOnline = document.getElementById("connect-online");
+      this.netPlayerName = document.getElementById("net-player-name");
+      this.btnDisconnect = document.getElementById("btn-disconnect");
       this.chatInput = document.getElementById("chat-input");
       this.btnSend = document.getElementById("btn-send");
       this.btnCoin = document.getElementById("btn-coin");
@@ -426,6 +430,7 @@
       this.cardBaseBody.addEventListener("pointerup", cancelBaseTouch);
       this.cardBaseBody.addEventListener("pointercancel", cancelBaseTouch);
       this.btnConnect.addEventListener("click", function () { self.toggleConnection(); });
+      this.btnDisconnect.addEventListener("click", function () { self.disconnectMqtt("Вы вышли из комнаты."); });
       this.btnSend.addEventListener("click", function () { self.sendChat(); });
       this.btnCoin.addEventListener("click", function () { self.flipCoin(); });
 
@@ -739,7 +744,7 @@
     drawZone(side, x, y, zoneW, zoneH, cw, ch, gap) {
       var setup = this.setups[side];
       var chosen = !this.staticView && this.picked === side;
-      var border = chosen ? 3 : 2;
+      var border = chosen ? 2 : 1;
       var innerW = zoneW - 2 * border;
       var innerH = zoneH - 2 * border;
       var pad = ZONE_PAD - border;
@@ -865,7 +870,7 @@
       title.style.textAlign = "center";
       zone.append(title);
 
-      var pad = ZONE_PAD - 2;
+      var pad = ZONE_PAD - 1;
       var cardX = Math.round(pad + Math.max(0, (zoneW - 2 * ZONE_PAD - cw) / 2));
       var top = SHARED_TITLE_H + ZONE_PAD;
       for (var i = 0; i < this.shared.length; i++) {
@@ -891,7 +896,7 @@
         plaque.classList.add("selected");
       }
       setPos(plaque, centerX - width / 2, centerY - height / 2, width, height);
-      plaque.style.borderRadius = Math.max(8, Math.floor(height / 14)) + "px";
+      plaque.style.borderRadius = Math.max(4, Math.floor(height / 22)) + "px";
 
       var name = setup.castle || "Замок";
       var image = document.createElement("img");
@@ -925,7 +930,7 @@
     appendPickButton(zone, side, zoneW, zoneH) {
       var setup = this.setups[side];
       var active = this.canChoose();
-      var border = this.picked === side ? 3 : 2;
+      var border = this.picked === side ? 2 : 1;
       var innerW = zoneW - 2 * border;
       var innerH = zoneH - 2 * border;
       var pad = ZONE_PAD - border;
@@ -976,7 +981,7 @@
         (options.highlight ? " highlight" : "") +
         (options.zoom ? " zoomed" : ""));
       setPos(face, options.x, options.y, width, height);
-      var radius = Math.max(5, Math.floor(width / 11));
+      var radius = Math.max(4, Math.floor(width / 16));
       face.style.borderRadius = radius + "px";
 
       if (!options.ghost) {
@@ -1018,7 +1023,7 @@
 
       var art = el("div", "card-art" + (info ? "" : " empty"));
       setPos(art, (width - drawWidth) / 2, artTop, drawWidth, artHeight);
-      art.style.borderRadius = Math.max(3, radius - 3) + "px";
+      art.style.borderRadius = Math.max(2, radius - 2) + "px";
       if (info && card.image) {
         var image = document.createElement("img");
         image.alt = card.name || "";
@@ -2395,6 +2400,18 @@
       this.btnSend.disabled = !chatReady;
       this.btnCoin.disabled = !chatReady;
       this.btnConnect.textContent = online ? "Отключиться" : "Подключиться";
+      if (this.connectForm) {
+        this.connectForm.hidden = chatReady;
+      }
+      if (this.connectOnline) {
+        this.connectOnline.hidden = !chatReady;
+      }
+      if (this.netPlayerName) {
+        this.netPlayerName.textContent = this.netName || this.myName();
+      }
+      if (this.btnDisconnect) {
+        this.btnDisconnect.disabled = !online;
+      }
     }
 
     refresh() {

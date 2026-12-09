@@ -558,6 +558,14 @@ window.CARD_DECK_RAW = [
     "note": "Это не касается существ которые могут применять магию.\nДоговорённость, не изменение шаблона.",
     "template": []
   },
+  {
+    "mutex_group": 27,
+    "name": "Сад камней",
+    "image": "card_0kz16.jpg",
+    "type": "individual",
+    "main": "Закрепляет в зоне ровно 16 Камней Знаний.",
+    "template": [{"mode": "append", "path": "Zone\\Options\\Objects", "value": "+100 0 d 9999 d 16 d", "target": "$zone"}]
+  },
 ];
 
 window.MUTEX_GROUP_TITLES = {
@@ -587,4 +595,5 @@ window.MUTEX_GROUP_TITLES = {
   24: "Алые башни",
   25: "Шахты",
   26: "Магия на ГО",
+  26: "Объекты на опыт",
 };
