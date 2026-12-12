@@ -84,6 +84,50 @@
   var loadDeckRaw = lib.loadDeckRaw;
   var loadTemplateText = lib.loadTemplateText;
 
+  var COPY_LINK_LABEL = "Копировать ссылку";
+
+  async function copyTextToClipboard(text) {
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+      try {
+        await navigator.clipboard.writeText(text);
+        return true;
+      } catch (err) {
+        /* fallback ниже */
+      }
+    }
+
+    var textarea = document.createElement("textarea");
+    textarea.value = text;
+    textarea.setAttribute("readonly", "");
+    textarea.style.position = "fixed";
+    textarea.style.top = "-1000px";
+    textarea.style.left = "-1000px";
+    textarea.style.width = "1px";
+    textarea.style.height = "1px";
+    textarea.style.opacity = "0";
+    textarea.style.pointerEvents = "none";
+    document.body.append(textarea);
+
+    var active = document.activeElement;
+    textarea.select();
+    if (typeof textarea.setSelectionRange === "function") {
+      textarea.setSelectionRange(0, textarea.value.length);
+    }
+
+    var copied = false;
+    try {
+      copied = document.execCommand("copy");
+    } catch (err) {
+      copied = false;
+    }
+
+    textarea.remove();
+    if (active && typeof active.focus === "function") {
+      active.focus();
+    }
+    return copied;
+  }
+
   // ПРИЛОЖЕНИЕ
   class DraftApp {
     constructor(deck, templateText, viewData, viewError) {
@@ -122,6 +166,7 @@
       this.templateSavedKey = null;
       this.templateBlobUrl = null;
       this.templateFileName = "";
+      this.copyLinkJob = null;
 
       this.money = { left: START_GOLD, right: TOTAL_GOLD - START_GOLD };
       this.moneyGuard = false;
@@ -199,6 +244,7 @@
       this.btnDone = document.getElementById("btn-done");
       this.btnNew = document.getElementById("btn-new");
       this.btnTemplate = document.getElementById("btn-template");
+      this.btnCopyLink = document.getElementById("btn-copy-link");
       this.btnCards = document.getElementById("btn-cards");
 
       this.cardBase = document.getElementById("card-base");
@@ -255,9 +301,32 @@
           input.blur();
         }
       });
+
+      var stepper = el("div", "gold-stepper");
+      function makeStep(delta, className, labelText) {
+        var button = document.createElement("button");
+        button.type = "button";
+        button.className = "gold-step " + className;
+        button.title = (delta > 0 ? "+" : "") + delta;
+        button.setAttribute("aria-label", labelText);
+        button.addEventListener("click", function () {
+          if (!self.canMoveCards()) {
+            return;
+          }
+          self.setMoney(side, self.money[side] + delta, true, true);
+        });
+        stepper.append(button);
+        return button;
+      }
+      var up = makeStep(100, "gold-step-up", "Увеличить золото на 100");
+      var down = makeStep(-100, "gold-step-down", "Уменьшить золото на 100");
+
       meta.append(label, delta, value);
-      panel.append(meta, input);
-      return { panel: panel, delta: delta, input: input, value: value };
+      panel.append(meta, input, stepper);
+      return {
+        panel: panel, delta: delta, input: input, value: value,
+        up: up, down: down
+      };
     }
 
     moneyValue(side) {
@@ -347,7 +416,14 @@
       if (panel.value) {
         panel.value.textContent = value;
       }
-      panel.input.disabled = !this.canMoveCards();
+      var editable = this.canMoveCards();
+      panel.input.disabled = !editable;
+      if (panel.up) {
+        panel.up.disabled = !editable || this.money[side] >= TOTAL_GOLD;
+      }
+      if (panel.down) {
+        panel.down.disabled = !editable || this.money[side] <= 0;
+      }
       panel.panel.style.setProperty(
         "--side-color", COLOR_FILL[this.setups[side].color] || "#8a5a1f"
       );
@@ -389,6 +465,7 @@
       this.btnNew.addEventListener("click", function () { self.askNewDraft(); });
       this.btnDone.addEventListener("click", function () { self.confirmSplit(); });
       this.btnTemplate.addEventListener("click", function () { self.downloadTemplate(); });
+      this.btnCopyLink.addEventListener("click", function () { self.copyViewLink(); });
       this.btnCards.addEventListener("click", function () { self.openCardBase(); });
       this.btnCardBaseClose.addEventListener("click", function () { self.closeCardBase(); });
       this.cardBase.addEventListener("pointerdown", function (event) {
@@ -1970,6 +2047,56 @@
       return url;
     }
 
+    async copyViewLink() {
+      if (this.phase !== "result" || !this.cards.length) {
+        return { url: null, copied: false };
+      }
+
+      var url;
+      try {
+        url = this.buildViewUrl(this.buildViewData());
+      } catch (err) {
+        this.log("Не удалось собрать ссылку: " +
+          (err && err.message ? err.message : String(err)));
+        return { url: null, copied: false };
+      }
+
+      var copied = false;
+      try {
+        copied = await copyTextToClipboard(url);
+      } catch (err) {
+        copied = false;
+      }
+
+      if (copied) {
+        this.log("Ссылка скопирована.");
+      } else {
+        this.log("Не удалось скопировать автоматически — ссылка добавлена ниже.");
+        this.logLink("Ссылка (скопируйте вручную):", url);
+        try {
+          window.prompt("Не удалось скопировать автоматически. Скопируйте ссылку:", url);
+        } catch (err) {
+          /* консоль выше уже содержит ссылку */
+        }
+      }
+
+      var button = this.btnCopyLink;
+      if (button) {
+        if (this.copyLinkJob !== null) {
+          window.clearTimeout(this.copyLinkJob);
+          this.copyLinkJob = null;
+        }
+        button.textContent = copied ? "Ссылка скопирована!" : "Скопируйте вручную";
+        var self = this;
+        this.copyLinkJob = window.setTimeout(function () {
+          button.textContent = COPY_LINK_LABEL;
+          self.copyLinkJob = null;
+        }, 1800);
+      }
+
+      return { url: url, copied: copied };
+    }
+
     newDraft(individual, shared) {
       individual = individual === undefined ? CARDS_PER_DRAFT : Math.trunc(individual);
       shared = shared === undefined ? SHARED_CARDS : Math.trunc(shared);
@@ -2379,6 +2506,9 @@
     }
 
     updateControls() {
+      if (this.btnCopyLink) {
+        this.btnCopyLink.disabled = !(this.phase === "result" && this.cards.length);
+      }
       if (this.staticView) {
         this.btnDone.disabled = true;
         this.btnNew.disabled = true;
@@ -2605,6 +2735,9 @@
     }
 
     connectMqtt() {
+      if (this.staticView) {
+        return;
+      }
       if (typeof window.mqtt === "undefined" || !window.mqtt.connect) {
         this.setNetStatus("нет библиотеки MQTT", "#ff9a8a");
         this.log("Не загружена библиотека MQTT (js/mqtt.min.js).");
@@ -2671,6 +2804,9 @@
     }
 
     onMqttConnect(client) {
+      if (this.staticView) {
+        return;
+      }
       if (client !== this.net) {
         return;
       }
@@ -2904,7 +3040,7 @@
     }
 
     publishSync(payload, errorText) {
-      if (!this.net) {
+      if (this.staticView || !this.net) {
         return false;
       }
       try {
@@ -2935,7 +3071,7 @@
     }
 
     publishBoard(force) {
-      if (this.applyingSync || !this.netReady()) {
+      if (this.staticView || this.applyingSync || !this.netReady()) {
         return false;
       }
       if (this.phase === "idle") {
