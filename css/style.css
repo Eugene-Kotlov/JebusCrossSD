@@ -226,7 +226,7 @@ body.view-mode .card-face {
 }
 
 .gold-panel .gold-input {
-  width: 108px;
+  width: 96px;
   padding: 0 2px;
   background: transparent;
   color: var(--gold-bright);
@@ -257,6 +257,87 @@ body.view-mode .card-face {
   background: transparent;
   color: #8d7a5d;
   cursor: default;
+}
+
+.gold-stepper {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-left: 1px;
+  padding-left: 4px;
+  border-left: 1px solid var(--line);
+}
+
+.gold-step {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 13px;
+  padding: 0;
+  background: #241810;
+  color: #d8bd92;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  cursor: pointer;
+  transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+
+.gold-step::before {
+  content: "";
+  border-right: 4px solid transparent;
+  border-bottom: 5px solid currentColor;
+  border-left: 4px solid transparent;
+}
+
+.gold-step-down::before {
+  border-top: 5px solid currentColor;
+  border-bottom: 0;
+}
+
+.gold-step:hover:not(:disabled) {
+  background: #33241a;
+  border-color: var(--gold);
+  color: var(--gold-bright);
+}
+
+.gold-step:active:not(:disabled) {
+  background: #3d2c20;
+}
+
+.gold-step:disabled {
+  color: #6d5c46;
+  cursor: default;
+}
+
+.gold-step:focus-visible {
+  outline: 1px solid var(--gold-bright);
+  outline-offset: 1px;
+}
+
+.view-header .gold-stepper {
+  display: none;
+}
+
+@media (min-width: 901px) and (max-width: 1080px) {
+  .gold-panel {
+    gap: 4px;
+    padding-left: 5px;
+  }
+
+  .gold-panel .gold-meta {
+    display: none;
+  }
+
+  .gold-panel .gold-input {
+    width: 78px;
+    font-size: 22px;
+  }
+
+  .zone-title {
+    font-size: 9px;
+    letter-spacing: 1.8px;
+  }
 }
 
 /* СТАТИЧЕСКИЙ ПРОСМОТР: ШАПКА ЗОНЫ */
@@ -371,6 +452,7 @@ body.view-mode .card-face {
 }
 
 .view-header .gold-meta {
+  display: flex;
   min-width: 0;
   align-items: center;
   text-align: center;
